@@ -5,8 +5,10 @@ extended continuously — treat every change as something that has to coexist
 with months of real data already in the database.
 
 Hosted on **Vercel** (auto-deploys from `main` on GitHub `Steve-Plancher/sdsb`,
-private), data in **Supabase** project `sdsb` (ref `rvdqfdrscmziisbnkllo`,
-ca-central-1). The same Supabase backend is meant to serve the future iOS app.
+private), data in a **self-hosted Supabase** stack on Steve's homelab, reached at
+`https://sdsb-db.steveplancher.com` through a Cloudflare Tunnel (since
+2026-11-16; the old Supabase cloud project was deleted). The same backend is
+meant to serve the future iOS app.
 
 ## Running it
 
@@ -15,7 +17,7 @@ cp .env.example .env.local   # then fill in the URL + publishable key
 npm run dev                  # Vite on :5173, talking to the hosted Supabase
 ```
 
-There is no local database. Dev and production share the one Supabase project,
+There is no local database. Dev and production share the one Supabase backend,
 so local testing touches real data.
 
 ## Shape
@@ -48,8 +50,8 @@ Hash routes need no Vercel rewrites and keep the phone's back gesture working.
 - Public sign-ups are **disabled** on the Supabase project. Steve's account was
   created via the admin API. Sign-in is **password** (min length 10, enforced
   server-side) or an **email magic link** (`shouldCreateUser: false`).
-- Supabase's built-in mailer sends only **2 emails/hour** — that's why the
-  password option exists. Raising it needs custom SMTP.
+- Auth emails (magic link, password reset) go out through **Resend** SMTP from
+  `no-reply@notify.steveplancher.com`, sender name "SDSB".
 - "Remember this device" (`src/lib/supabase.ts`) picks the session store:
   localStorage when ticked (default), sessionStorage when not. Sessions never
   expire server-side (`sessions_timebox` and inactivity timeout are 0).
@@ -57,11 +59,11 @@ Hash routes need no Vercel rewrites and keep the phone's back gesture working.
 
 ## Applying migrations
 
-Steve's home network blocks the Postgres protocol (TCP opens, the handshake
-stalls), so `supabase db push` and `supabase db query --linked` time out there.
-Apply SQL through the Management API (`POST /v1/projects/<ref>/database/query`)
-and record the version in `supabase_migrations.schema_migrations` so a later
-`db push` from another network doesn't re-run it.
+The database isn't exposed to the internet (only the API paths go through the
+tunnel), and there is no Management API for a self-hosted stack. Apply SQL on
+the server with `<private runbook>`
+(details in Steve's private notes, `~/Documents/supabase-migration-notes/`).
+The server takes a full database dump to the NAS every night (7 kept).
 
 ## Reminders (Web Push)
 
@@ -78,9 +80,12 @@ and record the version in `supabase_migrations.schema_migrations` so a later
   pushes via `npm:web-push`. Dead subscriptions (404/410) are deleted.
 - A reminder only goes out within 15 minutes of its moment and before the
   task is due, so nothing stale is sent in a burst.
-- VAPID keys and `CRON_SECRET` are Supabase function secrets; the public key is
-  also `VITE_VAPID_PUBLIC_KEY` in Vercel. Deploy the function with
-  `supabase functions deploy send-reminders --use-api --no-verify-jwt`.
+- VAPID keys and `CRON_SECRET` live in the self-hosted stack's environment;
+  the public key is also `VITE_VAPID_PUBLIC_KEY` in Vercel. The function runs
+  from the stack's `volumes/functions/send-reminders/` folder (JWT check off),
+  so deploying means copying `supabase/functions/send-reminders/index.ts` there
+  and restarting the functions container. The cron job calls it over the
+  stack's internal network.
 - `public/sw.js` shows the push and opens `#/tasks/<id>` when it's tapped.
 
 ## Versioning

@@ -63,7 +63,7 @@ The whole setup at a glance:
 
 ## 3. Set up the database (Supabase)
 
-> Already set up? The live project is `sdsb` (ref `rvdqfdrscmziisbnkllo`). Skip to [step 5](#5-run-the-app-on-your-computer).
+> Already set up? The live SDSB backend is self-hosted (see `CLAUDE.md`). Skip to [step 5](#5-run-the-app-on-your-computer).
 
 1. Create a project at <https://supabase.com/dashboard>.
 2. Link this repo to it and push the schema:
