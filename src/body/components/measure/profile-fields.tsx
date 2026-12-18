@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Field, SelectField, focus } from '@/body/components/measure/fields'
-import { heightInCm, positive, type ProfileDraft } from '@/body/lib/measure'
-import { convertLength } from '@/body/lib/units'
+import { heightInCm, positive, wholeHeightInches, type ProfileDraft } from '@/body/lib/measure'
 import { ageOn, dayKey } from '@/body/lib/week'
 import type { GoalKind } from '@/body/types'
 import { WEEKDAY_NAMES } from '@/lib/dates'
@@ -87,7 +86,7 @@ export function PersonalFields({ draft, update }: Props) {
   function changeUnits(lengthUnit: ProfileDraft['lengthUnit'], weightUnit: ProfileDraft['weightUnit']) {
     if (lengthUnit === draft.lengthUnit) return
     const cm = heightInCm(draft.lengthUnit, draft.cm, draft.feet, draft.inches)
-    const inches = Math.round(convertLength(cm, 'cm', 'in'))
+    const inches = wholeHeightInches(cm)
     update({
       lengthUnit, weightUnit,
       ...(positive(cm) && (lengthUnit === 'cm' ? { cm: String(Math.round(cm)) }
@@ -109,7 +108,7 @@ export function PersonalFields({ draft, update }: Props) {
           <Choice on={draft.bodyModel === 'female'} onPick={() => update({ bodyModel: 'female' })}>Female body</Choice>
         </Choices>
       )}
-      <Field label="Birthday" type="date" autoComplete="bday" min="1905-01-01" max={today} value={draft.birthday}
+      <Field label="Birthday" type="date" autoComplete="bday" max={today} value={draft.birthday}
         onChange={(e) => update({ birthday: e.target.value })} />
       {age >= 1 && age < 18 && <ParentNote />}
       <Choices label="Units">
@@ -123,7 +122,7 @@ export function PersonalFields({ draft, update }: Props) {
         <div className="grid grid-cols-2 gap-3">
           <SelectField label="Height: feet" value={draft.feet} onChange={(feet) => update({ feet, inches: draft.inches || '0' })}>
             <option value="" disabled>Choose</option>
-            {[3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} ft</option>)}
+            {[3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} ft</option>)}
           </SelectField>
           <SelectField label="Height: inches" value={draft.inches} onChange={(inches) => update({ inches })}>
             <option value="" disabled>Choose</option>

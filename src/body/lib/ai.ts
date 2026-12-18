@@ -1,5 +1,5 @@
 import { EXERCISES } from '@/body/data/exercises'
-import type { FoodItem, Routine } from '@/body/types'
+import type { FoodItem, Rec, Routine } from '@/body/types'
 import { checkMeal, checkRoutine } from '../../../supabase/functions/body-ai/checks'
 
 const MESSAGES = {
@@ -36,12 +36,20 @@ export function validateMeal(value: unknown): FoodItem[] {
   }
 }
 
-export function validateRoutine(value: unknown): Routine {
+export function validateRoutine(value: unknown, equipment?: readonly string[]): Routine {
   try {
-    return { ...checkRoutine(value, exerciseIds), source: 'ai', active: false }
+    const allowed = equipment ? new Set(EXERCISES.filter((exercise) =>
+      equipment.length ? equipment.includes(exercise.equipment) : exercise.equipment === 'bodyweight').map(({ id }) => id)) : exerciseIds
+    return { ...checkRoutine(value, allowed), source: 'ai', active: false }
   } catch {
     throw new AiError('bad_answer')
   }
+}
+
+export function installRoutine(draft: Routine, id: string, previous: readonly Rec<'routine'>[],
+  save: (id: string, routine: Routine) => boolean,
+): boolean {
+  return save(id, { ...draft, active: true }) && previous.every((routine) => save(routine.id, { ...routine, active: false }))
 }
 
 async function request(input: object, getToken: GetToken, signal: AbortSignal): Promise<unknown> {
@@ -94,6 +102,6 @@ export async function estimateMeal(input: MealInput, getToken: GetToken, signal:
 }
 
 export async function draftRoutine(input: RoutineInput, getToken: GetToken, signal: AbortSignal): Promise<Routine> {
-  if (input.safetyFlag) throw new AiError('bad_answer', 'The safety check flagged this routine request.')
-  return validateRoutine(await request({ ...input, action: 'routine' }, getToken, signal))
+  if (input.safetyFlag !== false) throw new AiError('bad_answer', 'Complete the safety check before asking for a workout.')
+  return validateRoutine(await request({ ...input, action: 'routine' }, getToken, signal), input.equipment)
 }

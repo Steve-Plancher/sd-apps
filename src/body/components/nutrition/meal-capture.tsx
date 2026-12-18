@@ -1,27 +1,28 @@
 import { Camera, ImagePlus, Pencil, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { getToken as getSessionToken } from '@/body/cloud'
 import { AI_WAKE_MS, AiError, estimateMeal, type GetToken } from '@/body/lib/ai'
 import { emptyFood } from '@/body/lib/nutrition'
 import { prepareMealPhoto } from '@/body/lib/photo'
 import type { Meal } from '@/body/types'
-import { useAuth } from '@/hooks/use-auth'
+import type { DayKey } from '@/lib/dates'
 import { TEXT_LIMIT } from '../../../../supabase/functions/body-ai/checks'
 import { actionClass, cardClass, fieldClass, primaryClass } from './styles'
 
 export type MealDraft = Pick<Meal, 'name' | 'items' | 'source'>
 
 type Props = {
-  onReview: (draft: MealDraft) => void
+  logDay: () => DayKey
+  onReview: (draft: MealDraft, date: DayKey) => void
   onNotice: (notice: string) => void
   onOffline: () => void
 }
 
 export function ConnectedMealCapture(props: Props) {
-  const session = useAuth()
-  return <MealCapture {...props} getToken={async () => session?.access_token ?? ''} />
+  return <MealCapture {...props} getToken={getSessionToken} />
 }
 
-export function MealCapture({ onReview, onNotice, onOffline, getToken }: Props & { getToken?: GetToken }) {
+export function MealCapture({ logDay, onReview, onNotice, onOffline, getToken }: Props & { getToken?: GetToken }) {
   const [description, setDescription] = useState('')
   const [photo, setPhoto] = useState<string | null>(null)
   const [choosingPhoto, setChoosingPhoto] = useState(false)
@@ -58,13 +59,13 @@ export function MealCapture({ onReview, onNotice, onOffline, getToken }: Props &
     }
   }
 
-  function manual(text: string) {
+  function manual(text: string, date = logDay()) {
     photoVersion.current++
     setPreparing(false)
     setPhoto(null)
     setPhotoError('')
     setChoosingPhoto(false)
-    onReview({ source: 'manual', name: text, items: [emptyFood()] })
+    onReview({ source: 'manual', name: text, items: [emptyFood()] }, date)
   }
 
   async function review(event: FormEvent<HTMLFormElement>) {
@@ -72,10 +73,11 @@ export function MealCapture({ onReview, onNotice, onOffline, getToken }: Props &
     if (request.current) return
 
     const text = description.trim()
+    const date = logDay()
     onNotice('')
     if (!getToken) {
       onOffline()
-      manual(text)
+      manual(text, date)
       return
     }
 
@@ -92,11 +94,11 @@ export function MealCapture({ onReview, onNotice, onOffline, getToken }: Props &
 
     try {
       const items = await estimateMeal({ text, photo: attached }, getToken, controller.signal)
-      if (!controller.signal.aborted) onReview({ source: 'ai', name: text, items })
+      if (!controller.signal.aborted) onReview({ source: 'ai', name: text, items }, date)
     } catch (error) {
       if (!controller.signal.aborted) {
         onNotice(error instanceof AiError ? error.message : 'The meal estimate didn’t come through.')
-        manual(text)
+        manual(text, date)
       }
     } finally {
       stopTimer()
@@ -136,7 +138,7 @@ export function MealCapture({ onReview, onNotice, onOffline, getToken }: Props &
       )}
 
       <div className="mt-3 flex flex-wrap gap-2">
-        {!photo && (
+        {getToken && !photo && (
           <button
             type="button"
             className={`${actionClass} border border-border`}

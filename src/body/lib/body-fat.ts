@@ -14,15 +14,16 @@ type Estimate = {
   asOf: DayKey
 }
 
-export function estimateBody(readings: readonly Reading[], profile: Profile): Estimate | null {
-  if (!Number.isFinite(ageOn(profile.birthday, dayKey())) || ageOn(profile.birthday, dayKey()) < 18 || !positive(profile.heightCm)) return null
+export function estimateBody(readings: readonly Reading[], profile: Profile, today = dayKey()): Estimate | null {
+  if (!(ageOn(profile.birthday, today) >= 18) || !positive(profile.heightCm)) return null
   const female = profile.bodyModel === 'female'
   if (!female && profile.bodyModel !== 'male') return null
 
-  const neck = latest(readings, 'neck')
-  const waist = latest(readings, 'waist')
-  const hips = female ? latest(readings, 'hips') : undefined
-  const scale = latest(readings, 'weight')
+  const throughToday = readings.filter(({ date }) => date <= today)
+  const neck = latest(throughToday, 'neck')
+  const waist = latest(throughToday, 'waist')
+  const hips = female ? latest(throughToday, 'hips') : undefined
+  const scale = latest(throughToday, 'weight')
   if (!neck || !waist || !scale || (female && !hips)) return null
 
   const neckIn = readingIn(neck, 'in')
@@ -43,7 +44,7 @@ export function estimateBody(readings: readonly Reading[], profile: Profile): Es
 
   return {
     fatPercent,
-    low: fatPercent - 4,
+    low: Math.max(0, fatPercent - 4),
     high: fatPercent + 4,
     leanMass: weight * (1 - fatPercent / 100),
     weight,

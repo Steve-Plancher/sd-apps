@@ -1,49 +1,33 @@
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
+import { Suspense, useCallback, useMemo, useState } from 'react'
+import { LazyStage } from '@/body/components/home/lazy-stage'
+import type { SceneState } from '@/body/components/home/scene'
+import ringData from '@/body/data/rings.json'
 import { SITE_LABELS } from '@/body/lib/measure'
+import { modelHeightScale, shapeOffsets, tapeForShape } from '@/body/lib/shape'
+import { useProfile, useRecords } from '@/body/store'
 import type { Profile, TapeSite } from '@/body/types'
 
-type Placement = { site: TapeSite; model: Profile['bodyModel'] }
-type StageProps = {
-  model: Placement['model']
-  label: string
-  state: {
-    highlight: Record<string, never>
-    fat: null
-    lean: false
-    offsets: Record<string, never>
-    rings: { site: TapeSite; trend: 'same' }[]
-  }
-  onPick: () => void
-  onFail: () => void
-}
-
-// The shared Home renderer is included with the 3D assets. Photos and steps also work on their own.
-const stagePath = '/src/body/components/home/body-stage.tsx'
-const loadStage = import.meta.glob<{ default: ComponentType<StageProps> }>('/src/body/components/home/body-stage.tsx')[stagePath]
 const ignorePick = () => {}
 
-export function TapePlacement({ site, model }: Placement) {
-  const [Stage, setStage] = useState<ComponentType<StageProps> | null>(null)
+export function TapePlacement({ site, model }: { site: TapeSite; model: Profile['bodyModel'] }) {
+  const profile = useProfile()
+  const readings = useRecords('reading')
   const [failed, setFailed] = useState(false)
   const fail = useCallback(() => setFailed(true), [])
-  const state = useMemo<StageProps['state']>(() => ({
-    highlight: {}, fat: null, lean: false, offsets: {}, rings: [{ site, trend: 'same' }],
-  }), [site])
+  const height = profile?.heightCm
+  const state = useMemo<SceneState>(() => ({
+    highlight: {}, fat: null, lean: false, rings: [{ site, trend: 'same' }],
+    offsets: height ? shapeOffsets(tapeForShape(readings), height, ringData[model]) : {},
+    heightScale: modelHeightScale(height, ringData[model]),
+  }), [site, model, height, readings])
 
-  useEffect(() => {
-    let mounted = true
-    void loadStage?.().then(({ default: component }) => {
-      if (mounted) setStage(() => component)
-    }, () => {})
-    return () => { mounted = false }
-  }, [])
-
-  if (!Stage || failed) return null
-
+  if (failed) return null
   return (
-    <div className="relative mt-4 h-64 overflow-hidden rounded-xl bg-holo-back">
-      <Stage model={model} label={`3D tape placement for ${SITE_LABELS[site].toLowerCase()}`}
-        state={state} onPick={ignorePick} onFail={fail} />
-    </div>
+    <Suspense fallback={null}>
+      <div className="relative mt-4 h-64 overflow-hidden rounded-xl bg-holo-back">
+        <LazyStage key={model} model={model} label={`3D tape placement for ${SITE_LABELS[site].toLowerCase()}`}
+          state={state} onPick={ignorePick} onFail={fail} />
+      </div>
+    </Suspense>
   )
 }

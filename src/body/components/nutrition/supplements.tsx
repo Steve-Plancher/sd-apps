@@ -9,7 +9,7 @@ import { actionClass, cardClass, fieldClass, primaryClass } from './styles'
 
 type Entry = Pick<Supplement, 'name' | 'amount'>
 
-export function Supplements({ day, onNotice }: { day: DayKey; onNotice: (notice: string) => void }) {
+export function Supplements({ day, logDay, onNotice }: { day: DayKey; logDay: () => DayKey; onNotice: (notice: string) => void }) {
   const store = useStore()
   const supplements = useRecords('supplement')
   const recent = useMemo(() => recentSupplements(supplements), [supplements])
@@ -19,10 +19,10 @@ export function Supplements({ day, onNotice }: { day: DayKey; onNotice: (notice:
   const [error, setError] = useState('')
 
   function log(entry: Entry) {
-    store.put('supplement', newId(), { ...entry, date: day })
+    store.put('supplement', newId(), { ...entry, date: logDay() })
     const failed = Boolean(store.error)
     setError(failed ? 'This device couldn’t save the supplement.' : '')
-    if (!failed) onNotice(`${entry.name} added to supplements.`)
+    onNotice(failed ? '' : `${entry.name} added to supplements.`)
     return !failed
   }
 

@@ -18,21 +18,24 @@ export default function BodyStage({ model, state, label, onPick, onFail }: Props
 
   useEffect(() => {
     const el = canvas.current!
-    const fail = () => latest.current.onFail()
     let current: BodyScene | null = null
+    let disposed = false
+    const fail = () => { if (!disposed) latest.current.onFail() }
     el.addEventListener('webglcontextlost', fail)
     try {
       current = new BodyScene(el, model, (m) => latest.current.onPick(m))
       scene.current = current
-      current.load().then(() => {
-        if (scene.current !== current) return
-        current!.update(latest.current.state)
+      const loaded = current
+      void loaded.load().then(() => {
+        if (disposed) return
+        loaded.update(latest.current.state)
         setReady(true)
-      }, fail)
+      }).catch(fail)
     } catch {
       fail()
     }
     return () => {
+      disposed = true
       el.removeEventListener('webglcontextlost', fail)
       scene.current = null
       current?.dispose()

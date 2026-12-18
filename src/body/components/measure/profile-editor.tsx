@@ -3,39 +3,37 @@ import { panel, secondary } from '@/body/components/measure/fields'
 import {
   GoalFields, PersonalFields, SafetyFields, ScheduleFields,
 } from '@/body/components/measure/profile-fields'
-import { personalError, profileAnswers, profileDraft, scheduleError, type ProfileDraft } from '@/body/lib/measure'
+import { personalError, profileDraft, profilePatch, scheduleError, type ProfileDraft } from '@/body/lib/measure'
 import { bodyHrefTo } from '@/body/router'
 import { useStore } from '@/body/store'
 import type { Rec } from '@/body/types'
 
+type Group = 'goal' | 'schedule' | 'personal' | 'safety'
+
 export function ProfileEditor({ profile }: { profile: Rec<'profile'> }) {
   const store = useStore()
-  const [draft, setDraft] = useState(() => profileDraft(profile))
+  const [pending, setPending] = useState<Partial<Record<Group, Partial<ProfileDraft>>>>({})
+  const [noteInput, setNoteInput] = useState<string>()
   const [status, setStatus] = useState('')
+  const draft = { ...profileDraft(profile), ...pending.goal, ...pending.schedule, ...pending.personal, ...pending.safety }
+  if (noteInput?.trim() === draft.goalNote) draft.goalNote = noteInput
   const scheduleIssue = scheduleError(draft)
   const personalIssue = personalError(draft)
 
-  function update(patch: Partial<ProfileDraft>, group: 'goal' | 'schedule' | 'personal' | 'safety') {
-    const next = { ...draft, ...patch }
-    setDraft(next)
+  function update(patch: Partial<ProfileDraft>, group: Group) {
     const current = store.all('profile').find((entry) => entry.id === profile.id)
     if (!current) return
-    const answers = profileAnswers(next)
-    const { goal, goalNote, weeklyTarget, likelyDays, likelyTime, birthday, gender, bodyModel, heightCm, lengthUnit, weightUnit, safetyFlag } = answers
-    const fields = {
-      goal: { goal, goalNote },
-      schedule: { weeklyTarget, likelyDays, likelyTime },
-      personal: {
-        birthday, gender, bodyModel, lengthUnit, weightUnit,
-        heightCm: 'lengthUnit' in patch || !('cm' in patch || 'feet' in patch || 'inches' in patch) ? current.heightCm : heightCm,
-      },
-      safety: { safetyFlag },
-    }
+    const changes = { ...pending[group], ...patch }
+    const next = { ...profileDraft(current), ...changes }
+    if (patch.goalNote !== undefined) setNoteInput(patch.goalNote)
     if ((group === 'schedule' && scheduleError(next)) || (group === 'personal' && personalError(next))) {
+      setPending({ ...pending, [group]: changes })
       setStatus('')
       return
     }
-    store.put('profile', profile.id, { ...current, ...fields[group] })
+    const heightEdited = patch.lengthUnit === undefined && ('cm' in patch || 'feet' in patch || 'inches' in patch)
+    store.put('profile', profile.id, { ...current, ...profilePatch(next, changes, heightEdited) })
+    setPending({ ...pending, [group]: store.error ? changes : undefined })
     setStatus(store.error ? 'The change could not be saved.' : 'Profile updated.')
   }
 

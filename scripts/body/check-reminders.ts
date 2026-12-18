@@ -24,7 +24,7 @@ check('not in the month of setup', keys(person(), '2026-12-13T15:00:00Z'), [])
 check('setup not finished: nothing', keys(person({ profile: null }), '2026-12-21T13:00:00Z'), [])
 check('morning gym at 7: no 5 am alarm twice', keys(person({ profile: { ...person().profile!, likelyTime: '06:00' } }), '2026-12-21T09:00:00Z'), [])
 check('future tape readings do not clear today’s reminder',
-  keys(person({ readings: all }), '2027-01-01T15:00:00Z'), ['tape:2027-01-01'])
+  keys(person({ readings: all }), '2027-01-01T12:30:00Z'), ['tape:2027-01-01'])
 check('a date-only setup record stays in its recorded local month',
   keys(person({ profile: { ...person().profile!, completedAt: '2027-01-01' } }), '2027-01-04T15:00:00Z'), [])
 check('a missing setup date does not stop gym reminders for a partial profile', (() => {

@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Field, SelectField, panel, primary } from '@/body/components/measure/fields'
 import { History } from '@/body/components/measure/history'
-import { dateLabel, decimal, newestFirst } from '@/body/lib/measure'
-import { addDays } from '@/body/lib/week'
+import { dateLabel, decimal, newestFirst, validDay } from '@/body/lib/measure'
+import { addDays, dayKey } from '@/body/lib/week'
 import { newId, useRecords, useStore } from '@/body/store'
 import type { Rec, Sleep } from '@/body/types'
 import type { DayKey } from '@/lib/dates'
@@ -15,8 +15,9 @@ export function SleepLog({ today }: { today: DayKey }) {
   const lastNight = addDays(today, -1)
 
   function save(record: Sleep, proposedId: string, isEdit: boolean) {
-    const existing = store.all('sleep').findLast((entry) => entry.date === record.date && entry.id !== proposedId)
-    if (isEdit && existing && existing.date !== store.all('sleep').find((entry) => entry.id === proposedId)?.date) {
+    const current = store.all('sleep')
+    const existing = newestFirst(current.filter((entry) => entry.date === record.date && entry.id !== proposedId))[0]
+    if (isEdit && existing && existing.date !== current.find((entry) => entry.id === proposedId)?.date) {
       return 'There’s a sleep entry for that night already. Edit it from history.'
     }
     store.put('sleep', isEdit ? proposedId : existing?.id ?? proposedId, record)
@@ -34,6 +35,7 @@ export function SleepLog({ today }: { today: DayKey }) {
         remove={(entry) => {
           store.remove('sleep', entry.id)
           setStatus(store.error ? '' : 'Entry deleted.')
+          return !store.error
         }} />
     </div>
   )
@@ -44,37 +46,43 @@ function SleepFields({ entry, lastNight, save }: {
   lastNight: DayKey
   save: (record: Sleep, id: string, isEdit: boolean) => string
 }) {
-  const [hours, setHours] = useState(entry ? String(entry.hours) : '')
-  const [quality, setQuality] = useState(entry ? String(entry.quality) : '')
-  const [date, setDate] = useState(entry?.date ?? lastNight)
+  const [editedHours, setHours] = useState<string | null>(null)
+  const [editedQuality, setQuality] = useState<string | null>(null)
+  const [editedDate, setDate] = useState<DayKey | null>(null)
   const [error, setError] = useState('')
   const id = useRef<string | undefined>(entry?.id)
+  const hours = editedHours ?? String(entry?.hours ?? '')
+  const quality = editedQuality ?? String(entry?.quality ?? '')
+  const date = editedDate ?? entry?.date ?? lastNight
 
   function commit(nextQuality = quality) {
+    const currentNight = addDays(dayKey(), -1)
+    const logDate = editedDate ?? entry?.date ?? currentNight
     const value = decimal(hours)
     if (!Number.isFinite(value) || value < 0 || value > 24) {
       setError('Enter a number from 0 to 24 for hours slept.')
       return
     }
-    if (!nextQuality) {
+    if (!/^[1-5]$/.test(nextQuality)) {
       setError('Choose how you slept.')
       return
     }
-    if (!date || (date > lastNight && date !== entry?.date)) {
+    if (!validDay(logDate) || (logDate > currentNight && logDate !== entry?.date)) {
       setError('Choose last night or an earlier night.')
       return
     }
     const score = Number(nextQuality) as Sleep['quality']
-    if (entry && value === entry.hours && score === entry.quality && date === entry.date) {
+    if (entry && value === entry.hours && score === entry.quality && logDate === entry.date) {
       setError('')
       return
     }
-    const issue = save({ hours: value, quality: score, date }, id.current ??= newId(), Boolean(entry))
+    const issue = save({ hours: value, quality: score, date: logDate }, id.current ??= newId(), Boolean(entry))
     setError(issue)
-    if (!issue && !entry) {
-      id.current = undefined
-      setHours('')
-      setQuality('')
+    if (!issue) {
+      if (!entry) id.current = undefined
+      setHours(null)
+      setQuality(null)
+      if (entry) setDate(null)
     }
   }
 
