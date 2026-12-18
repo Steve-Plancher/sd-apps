@@ -1,8 +1,9 @@
 # Research behind the SDBT look (18 December 2026)
 
-Read from the designers' own posts, one design guide, app listings, and the public App Store
-screenshots of ten apps. Screenshots are marketing pictures, not the running apps. The guide is
-one studio's advice, not a study.
+Oura's post and the Made Good Designs guide were read in full. The public App Store screenshots of
+ten apps were looked at; those are marketing pictures, not the running apps. Everything else comes
+from search summaries of the linked pages, so open the page before leaning on a detail. The guide
+is one studio's advice, not a study.
 
 | Seen in | Pattern | In SDBT |
 |---|---|---|
