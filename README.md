@@ -1,242 +1,74 @@
-![SDSB — Steve Digital Second Brain](docs/images/hero-banner.jpg)
+![SD APPS banner for Steve Digital Second Brain and Steve Digital Body Tracker](docs/images/sd-apps-banner.png)
 
-# 🌱 SDSB — Steve Digital Second Brain
+SD APPS brings tasks, habits and insights together with training, nutrition, body measurements and progress in one installable web app.
 
-Daily tasks, habits and streaks, with a calm dashboard to watch them build up.
-A web app you install on your phone like a normal app (PWA), with reminders by push notification.
+[![Open the live SD APPS site](https://img.shields.io/badge/live-SD%20APPS-2f6f62)](https://sdsb.vercel.app)
+[![Latest SD APPS release](https://img.shields.io/github/v/release/Steve-Plancher/sd-apps)](https://github.com/Steve-Plancher/sd-apps/releases/latest)
+[![Repository checks](https://github.com/Steve-Plancher/sd-apps/actions/workflows/checks.yml/badge.svg)](https://github.com/Steve-Plancher/sd-apps/actions/workflows/checks.yml)
 
-**Live:** <https://sdsb.vercel.app>
+![Animated demo of SD APPS switching between SDSB and SDBT](docs/images/demo.webp)
 
-<p align="center">
-  <img src="branding/v1/final/launch/sdsb-app-store-screenshot-example-1290x2796.png" width="300" alt="SDSB Today screen: tasks with times and habit rows">
+| SDSB · Steve Digital Second Brain | SDBT · Steve Digital Body Tracker |
+| --- | --- |
+| <img src="docs/images/sdsb-phone-dark.png" width="270" alt="SDSB Today screen on a phone in dark mode"> | <img src="docs/images/sdbt-phone-dark.png" width="270" alt="SDBT Home screen on a phone in dark mode"> |
+| Organise tasks with priorities, due times and repeats. | Follow a training routine and log sets as you go. |
+| Tick habits and see your streaks. | Log meals, protein and supplements. |
+| See trends in Insights and patterns on the consistency map. | Record sleep, weight and tape measurements. |
+| Get task reminders on devices you enable. | Review workouts, strength trends and weekly progress. |
+
+## Gallery
+
+All images and the demo use made-up data.
+
+<p>
+  <img src="docs/images/sdsb-phone-light.png" width="230" alt="SDSB on a phone in light mode">
+  <img src="docs/images/sdbt-phone-light.png" width="230" alt="SDBT on a phone in light mode">
+  <img src="docs/images/sdbt-workout.png" width="230" alt="An SDBT workout with set logging controls">
 </p>
-<p align="center"><sub>Design preview from the brand kit</sub></p>
+<p>
+  <img src="docs/images/sdsb-wide.png" width="420" alt="SDSB wide layout with growth rings beside the panels">
+  <img src="docs/images/sdbt-wide.png" width="420" alt="SDBT wide layout with the 3D body beside the panels">
+</p>
 
-**Built with:** React + TypeScript + Vite + Tailwind · Supabase (sign-in, data, reminders) · Vercel
-(hosting) · Manrope type · the *Growth Rings* brand ([`branding/`](branding/v1/final/README.md)).
+## How it fits together
 
----
+Tap the logo to switch apps. Both use one codebase and sign-in. The live backend is a self-hosted Supabase behind a Cloudflare Tunnel.
 
-## 📋 Contents
-
-1. [How it works](#1-how-it-works)
-2. [What you need](#2-what-you-need)
-3. [Set up the database (Supabase)](#3-set-up-the-database-supabase)
-4. [Turn on reminders](#4-turn-on-reminders)
-5. [Run the app on your computer](#5-run-the-app-on-your-computer)
-6. [Put it online (Vercel)](#6-put-it-online-vercel)
-7. [Install SDSB on your phone](#7-install-sdsb-on-your-phone)
-8. [Ship a new version](#8-ship-a-new-version)
-9. [Tour of the app](#9-tour-of-the-app)
-10. [Troubleshooting](#10-troubleshooting)
-11. [Repo layout](#11-repo-layout)
-
----
-
-## 1. How it works
-
-![The SDSB app talks to Supabase for sign-in and data; the send-reminders function sends push reminders to the phone; Vercel hosts the app](docs/images/architecture.jpg)
-
-| Piece | Where it runs | What it does |
-|---|---|---|
-| **App** (`src/`) | Vercel, plus your phone or browser | Today, Habits and Insights screens |
-| **Database** (`supabase/migrations/`) | Supabase | Tasks, habits, settings. Every row belongs to the signed-in user (row-level security) |
-| **send-reminders** (`supabase/functions/`) | Supabase Edge Function | Sends due-task reminders by Web Push; a database job calls it every minute |
-
-The whole setup at a glance:
-
-![Setup steps: 1 Create database, 2 Run locally, 3 Deploy online, 4 Add to Home Screen](docs/images/setup-steps.jpg)
-
-> ⚠️ **There is no separate test database.** Running the app on your computer uses the same Supabase
-> project as the live site, so anything you change locally changes your real data.
-
----
-
-## 2. What you need
-
-- A **Supabase** account
-- A **Vercel** account, linked to this GitHub repo
-- **Node.js 20+** and **npm** (`node -v` to check)
-- The **Supabase CLI**: `npm install -g supabase` (or see <https://supabase.com/docs/guides/cli>)
-
----
-
-## 3. Set up the database (Supabase)
-
-> Already set up? The live SDSB backend is self-hosted (see `CLAUDE.md`). Skip to [step 5](#5-run-the-app-on-your-computer).
-
-1. Create a project at <https://supabase.com/dashboard>.
-2. Link this repo to it and push the schema:
-
-   ```bash
-   git clone https://github.com/Steve-Plancher/sdsb.git
-   cd sdsb
-   supabase login
-   supabase link --project-ref <your-project-ref>
-   supabase db push              # applies everything in supabase/migrations/
-   ```
-
-3. **Turn off public sign-ups:** **Authentication → Sign In / Providers → Email** → disable *Allow new users to sign up*.
-4. **Create your account:** **Authentication → Users → Add user** (email + password).
-5. Copy the **Project URL** and **publishable key** from **Project Settings → API**. The app needs them.
-
----
-
-## 4. Turn on reminders
-
-Reminders use **Web Push**. You need a VAPID key pair, the Edge Function, and a once-a-minute job.
-
-### 4.1 Make the keys
-
-```bash
-npx web-push generate-vapid-keys     # prints a Public Key and a Private Key
-openssl rand -hex 32                 # a random CRON_SECRET
+```mermaid
+flowchart LR
+    App["SD APPS in your browser"] --> Auth["Shared sign-in"]
+    App --> Brain["SDSB"]
+    App --> Body["SDBT"]
+    Brain --> BrainDB["Brain database"]
+    Body --> Local["Body records on this device"]
+    Local <--> BodyDB["Body database"]
 ```
 
-### 4.2 Deploy the function with its secrets
+## Privacy by design
 
-```bash
-supabase secrets set \
-  VAPID_PUBLIC_KEY=<public key> \
-  VAPID_PRIVATE_KEY=<private key> \
-  CRON_SECRET=<the random secret>
+- Each account owns its records. Row-level security controls access in both databases.
+- Body saves to the device first, works offline and syncs when the connection returns.
+- Progress photos never leave the device. Body excludes them from backups and sync.
+- Body uses no outside AI. Optional meal and workout drafts use a self-hosted model.
 
-supabase functions deploy send-reminders     # verify_jwt = false comes from supabase/config.toml
-```
+## Built with
 
-### 4.3 Schedule it every minute
+React, TypeScript, Vite and Tailwind CSS build the interface. Motion handles transitions and Three.js draws Body's 3D stage. Dexie stores Body records in IndexedDB. Workbox powers the service worker. Supabase provides auth and data, and Vercel hosts the web app.
 
-In **SQL Editor**, store the same secret in Vault, then create the job:
+## How quality is kept
 
-```sql
-create extension if not exists pg_cron;
-create extension if not exists pg_net;
+- 11 recurrence checks, 12 workspace checks and 7 growth-ring checks.
+- 354 Body checks across 13 scripts, including sync and the database rules in an in-memory Postgres.
+- 48 SDSB browser feature cases and a 44-feature SDBT comparison. The browser suite also covers switching apps, Body workflows, sync and offline use with made-up data.
 
-select vault.create_secret('<the random secret>', 'sdsb_cron_secret');
+## Versions
 
-select cron.schedule('sdsb-reminders', '* * * * *', $$
-  select net.http_post(
-    url := 'https://<your-project-ref>.supabase.co/functions/v1/send-reminders',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'sdsb_cron_secret')
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 30000
-  );
-$$);
-```
+One version covers both apps. Settings shows the version and build commit. Follow the [release notes](https://github.com/Steve-Plancher/sd-apps/releases) or the [changelog](CHANGELOG.md).
 
-Check it's running: `select jobname, schedule, active from cron.job;`
+## Guides
 
----
+[Architecture](docs/guide/architecture.md) · [Setup](docs/guide/setup.md) · [Data and privacy](docs/guide/data-and-privacy.md) · [Testing](docs/guide/testing.md) · [Releasing](docs/guide/releasing.md) · [Design](docs/guide/design.md) · [Troubleshooting](docs/guide/troubleshooting.md) · [Full index](docs/README.md)
 
-## 5. Run the app on your computer
+## Licence and credits
 
-```bash
-npm install
-cp .env.example .env.local
-```
-
-Edit `.env.local`:
-
-```bash
-VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-VITE_VAPID_PUBLIC_KEY=<the VAPID public key from 4.1>
-```
-
-Start it:
-
-```bash
-npm run dev          # → http://localhost:5173
-```
-
-| Command | What it does |
-|---|---|
-| `npm run build` | Type-checks and builds into `dist/` |
-| `npm run preview` | Serves the built `dist/` locally |
-| `npm run lint` | Lints with oxlint |
-| `npm run test:recurrence` | Checks the repeating-task date rules |
-| `npm run release` | Ships a new version (see [step 8](#8-ship-a-new-version)) |
-
----
-
-## 6. Put it online (Vercel)
-
-1. In Vercel: **Add New → Project → Import** `Steve-Plancher/sdsb` (Vite is detected automatically).
-2. Add the three `VITE_…` variables from `.env.local` under **Environment Variables**.
-3. Click **Deploy**.
-
-After that, **every push to `main` redeploys automatically.**
-
----
-
-## 7. Install SDSB on your phone
-
-- **iPhone (Safari):** open <https://sdsb.vercel.app> → **Share** → **Add to Home Screen**.
-- **Android (Chrome):** open the site → **⋮** → **Install app**.
-
-Then open SDSB from the home screen, go to **Settings → Notifications**, and allow
-notifications. On iPhone, notifications only work in the Home Screen version, not in a Safari tab.
-
----
-
-## 8. Ship a new version
-
-```bash
-npm run release            # 1.0.0 → 1.0.1   a fix or small change
-npm run release minor      # 1.0.1 → 1.1.0   a new feature
-npm run release major      # 1.1.0 → 2.0.0   a big rework
-```
-
-This bumps the version, tags it, pushes, and publishes a GitHub release listing the changes.
-Vercel deploys from the push, and the new number shows at the bottom of **Settings**.
-It refuses to run if you have uncommitted changes or aren't in sync with GitHub.
-
----
-
-## 9. Tour of the app
-
-| Tab | Shows |
-|---|---|
-| **Today** | Progress ring, today's tasks (tap one to edit title, due date and time, priority, repeat and a note), today's habit checks |
-| **Habits** | 7-day rows per habit; tap a habit for its streak, stats and a tickable month calendar |
-| **Insights** | Week / Month / Year trends, consistency heatmap, highlights |
-| **Settings** | Appearance, reminders ("Remind me about tasks"), completed-task history, Add to Home Screen, account |
-
-Phones get a bottom tab bar; wider screens get the tabs in the header.
-
----
-
-## 10. Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| Can't sign in / "sign-ups disabled" | Create the user in Supabase **Authentication → Users** (step 3.4) |
-| No reminders arrive | Check `select * from cron.job;`, then **Edge Functions → send-reminders → Logs**. A `403` means `CRON_SECRET` and the Vault secret don't match |
-| iPhone never asks for notification permission | Open SDSB from the **Home Screen** icon, not Safari |
-| `.env.local` changes ignored | Stop `npm run dev` (Ctrl+C) and start it again |
-| Phone shows an old version | Fully close the app and reopen it |
-
----
-
-## 11. Repo layout
-
-```
-sdsb/
-├── src/
-│   ├── views/              # today, habits, habit-detail, insights, history, settings, task-detail
-│   ├── components/         # auth, brand, dashboard (heatmap, task list, trend chart), layout, ui
-│   ├── hooks/              # auth, data (use-brain), settings, theme
-│   └── lib/                # Supabase client, push, recurrence, dates, router
-├── public/                 # icons, fonts, manifest, service worker (sw.js)
-├── supabase/
-│   ├── migrations/         # database schema + security rules (source of truth)
-│   └── functions/send-reminders/   # Web Push reminder function
-├── scripts/                # release.sh, recurrence checks
-├── branding/v1/final/      # Growth Rings brand kit: logos, icons, guide, launch art
-└── docs/images/            # README images
-```
-
-Notes for AI coding assistants: [`CLAUDE.md`](CLAUDE.md).
+Copyright © 2026 Steve Plancher. See the [licence](LICENSE) for terms and third-party licences. SDBT credits Open Anatomy 3D, BodyParts3D, MakeHuman, Écorché and Z-Anatomy for its models, wger and its contributors for exercise media, and the US Army Natick Measurer's Handbook for measuring photos. Both apps use Manrope under the [SIL Open Font License](public/fonts/Manrope-OFL.txt). See SDBT **Settings → Credits** for the model downloads and media attributions.
