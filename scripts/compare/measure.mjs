@@ -183,13 +183,24 @@ for (const version of ['OLD', 'NEW']) {
 
 /* -------------------------------- load times ------------------------------- */
 
-const ROUNDS = Number(process.env.ROUNDS ?? 7)
-for (const [label, hash, ready] of [['Brain', '#/today', 'text=Water the test plant'], ['Body', '#/body/home', 'text=visits this week']]) {
-  for (const version of ['OLD', 'NEW']) {
-    const site = await serve(version)
-    const runs = { first: [], again: [], bytes: [] }
-    for (let i = 0; i < ROUNDS; i++) {
+// Timed inside the page: from asking for it until its text is painted and at least half faded in.
+// The versions take turns, so a slow moment on this laptop hits both.
+const ROUNDS = Number(process.env.ROUNDS ?? 15)
+for (const [label, hash, text] of [['Brain', '#/today', 'Water the test plant'], ['Body', '#/body/home', 'visits this week']]) {
+  const sites = { OLD: await serve('OLD'), NEW: await serve('NEW') }
+  const runs = { OLD: { first: [], again: [] }, NEW: { first: [], again: [] } }
+  for (let i = 0; i < ROUNDS; i++) {
+    for (const version of i % 2 ? ['NEW', 'OLD'] : ['OLD', 'NEW']) {
       const c = await browser.newContext(IPHONE)
+      await c.addInitScript((text) => {
+        const look = () => {
+          const main = document.querySelector('main')
+          const page = main?.querySelector(':scope > div') ?? main
+          if (main?.innerText.includes(text) && Number(getComputedStyle(page).opacity) >= 0.5) requestAnimationFrame(() => { window.shownAt = performance.now() })
+          else requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      }, text)
       const open = async () => {
         const p = await c.newPage()
         const cdp = await c.newCDPSession(p)
@@ -197,27 +208,23 @@ for (const [label, hash, ready] of [['Brain', '#/today', 'text=Water the test pl
         // About a good 4G signal, and a phone four times slower than this laptop.
         await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 85, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 })
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
-        let bytes = 0
-        cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength })
-        const began = Date.now()
-        await p.goto(site.url + hash, { waitUntil: 'commit' })
-        await p.locator(ready).first().waitFor()
-        const ms = Date.now() - began
-        return { p, ms, bytes }
+        await p.goto(sites[version].url + hash, { waitUntil: 'commit' })
+        await p.waitForFunction(() => window.shownAt)
+        return [p, await p.evaluate(() => window.shownAt)]
       }
-      const one = await open()
-      runs.first.push(one.ms)
-      runs.bytes.push(one.bytes / 1000)
-      await one.p.evaluate(() => navigator.serviceWorker.ready)
-      await one.p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 }).catch(() => {})
-      await one.p.waitForTimeout(500)
-      await one.p.close()
-      const two = await open()
-      runs.again.push(two.ms)
+      const [p, first] = await open()
+      runs[version].first.push(first)
+      await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 }).catch(() => {})
+      await p.waitForTimeout(500)
+      await p.close()
+      runs[version].again.push((await open())[1])
       await c.close()
     }
-    report.load[`${label} ${version}`] = { 'first visit, ms': median(runs.first), 'next visit, ms': median(runs.again), 'kB before it shows': Math.round(median(runs.bytes)) }
-    await site.stop()
+  }
+  const sum = (list) => { const l = [...list].sort((a, b) => a - b); return { middle: Math.round(median(l)), 'half of runs between': [Math.round(l[Math.floor(l.length / 4)]), Math.round(l[Math.floor(l.length * 3 / 4)])] } }
+  for (const version of ['OLD', 'NEW']) {
+    report.load[`${label} ${version}`] = { 'first visit, ms': sum(runs[version].first), 'next visit, ms': sum(runs[version].again) }
+    await sites[version].stop()
   }
 }
 await browser.close()

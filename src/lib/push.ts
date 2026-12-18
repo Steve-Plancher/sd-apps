@@ -35,7 +35,10 @@ export function registerServiceWorker() {
     })
   }).catch((err) => console.warn('service worker failed', err))
   // The first time, it downloads a copy of the whole app. Let the app itself load first.
-  const later = () => setTimeout(register, navigator.serviceWorker.controller ? 0 : 3000)
+  const later = () => setTimeout(() => {
+    if (navigator.onLine) register()
+    else window.addEventListener('online', register, { once: true })
+  }, navigator.serviceWorker.controller ? 0 : 3000)
   if (document.readyState === 'complete') later()
   else window.addEventListener('load', later, { once: true })
 }

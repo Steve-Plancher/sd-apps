@@ -156,6 +156,18 @@ try {
   check('a device with today’s reminders-only worker moves to the new one', await until(async () => (await stored(p)) === entryOf('v1') && !(await workers(p)).waiting))
   await p.context().close()
 
+  /* ------------------- the signal drops before the app is stored ------------ */
+  bodyServer.rows.clear()
+  p = await device()
+  await p.goto(`${URL_}#/body/training`)
+  await button(p, 'Start workout').waitFor()
+  await p.context().setOffline(true)
+  await p.waitForTimeout(3500)
+  check('signal lost in the first seconds: nothing is stored yet', (await workers(p)).controlled, false)
+  await p.context().setOffline(false)
+  check('and it is stored as soon as the signal returns', await until(async () => (await stored(p)) === entryOf('v1') && (await workers(p)).controlled))
+  await p.context().close()
+
   /* ------------------------------ old sign-in ----------------------------- */
   bodyServer.rows.clear()
   const past = Math.floor(Date.now() / 1000) - 7200
