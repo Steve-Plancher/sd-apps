@@ -119,6 +119,88 @@
   --seq-4: #89b9a7;
 }
 
+/* ---------------------------------------------------------------------------
+   SDBT tokens: the Body workspace (branding/sdbt-v1). Same names, copper
+   values. Status colours carry over from Brain. --accent-soft is for marks
+   only; it's too light for small text.
+--------------------------------------------------------------------------- */
+:root[data-workspace='body'] {
+  --surface-0: #fbf1e6;
+  --surface-1: #fffaf3;
+  --surface-2: #f5e4d6;
+  --border: #e3cfc0;
+  --border-strong: #cdb3a1;
+
+  --text-primary: #2e211b;
+  --text-secondary: #5c473c;
+  --text-muted: #75604f;
+
+  --accent: #93462e;
+  --accent-hover: #7a3823;
+  --accent-ink: #fffaf3;
+  --accent-soft: #b56d4d;
+
+  --series-1: #93462e;
+
+  --seq-0: #f5e4d6;
+  --seq-1: #e6bda6;
+  --seq-2: #cf9072;
+  --seq-3: #b0643f;
+  --seq-4: #7a3823;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-workspace='body']:not([data-theme='light']) {
+    --surface-0: #1b1310;
+    --surface-1: #261b16;
+    --surface-2: #33251e;
+    --border: #4a382f;
+    --border-strong: #614b40;
+
+    --text-primary: #fbf1e6;
+    --text-secondary: #d9c5b6;
+    --text-muted: #ae9886;
+
+    --accent: #e09a78;
+    --accent-hover: #efb699;
+    --accent-ink: #1b1310;
+    --accent-soft: #b8775a;
+
+    --series-1: #e09a78;
+
+    --seq-0: #33251e;
+    --seq-1: #5c3526;
+    --seq-2: #8a4e37;
+    --seq-3: #b8775a;
+    --seq-4: #e9b093;
+  }
+}
+
+:root[data-workspace='body'][data-theme='dark'] {
+  --surface-0: #1b1310;
+  --surface-1: #261b16;
+  --surface-2: #33251e;
+  --border: #4a382f;
+  --border-strong: #614b40;
+
+  --text-primary: #fbf1e6;
+  --text-secondary: #d9c5b6;
+  --text-muted: #ae9886;
+
+  --accent: #e09a78;
+  --accent-hover: #efb699;
+  --accent-ink: #1b1310;
+  --accent-soft: #b8775a;
+
+  --series-1: #e09a78;
+
+  --seq-0: #33251e;
+  --seq-1: #5c3526;
+  --seq-2: #8a4e37;
+  --seq-3: #b8775a;
+  --seq-4: #e9b093;
+}
+
 @theme inline {
   --color-surface-0: var(--surface-0);
   --color-surface-1: var(--surface-1);
@@ -152,4 +234,48 @@ body {
 
 ::selection {
   background: color-mix(in oklab, var(--accent) 28%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+   Brain <-> Body card flip. The browser snapshots the whole screen, so the
+   header and tab bar turn with the page. switch-workspace.ts sets data-flip.
+--------------------------------------------------------------------------- */
+:root[data-flip]::view-transition {
+  background: var(--surface-0);
+}
+
+:root[data-flip]::view-transition-image-pair(root) {
+  isolation: auto;
+}
+
+:root[data-flip]::view-transition-old(root),
+:root[data-flip]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  backface-visibility: hidden;
+}
+
+:root[data-flip]::view-transition-old(root) {
+  animation: flip-out 210ms ease-in both;
+}
+
+:root[data-flip]::view-transition-new(root) {
+  animation: flip-in 210ms 210ms ease-out both;
+}
+
+@keyframes flip-out {
+  to {
+    transform: perspective(1400px) rotateY(var(--flip-out, -90deg)) scale(0.94);
+  }
+}
+
+@keyframes flip-in {
+  from {
+    transform: perspective(1400px) rotateY(var(--flip-in, 90deg)) scale(0.94);
+  }
+}
+
+/* Going back to Brain turns the other way. */
+:root[data-flip='brain'] {
+  --flip-out: 90deg;
+  --flip-in: -90deg;
 }

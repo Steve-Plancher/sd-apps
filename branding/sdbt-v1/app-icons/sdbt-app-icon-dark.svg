@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="SDBT app icon">
+  <rect width="1024" height="1024" fill="#1B1310" />
+  <g id="growth-rings" transform="translate(217.893590937949 177.853658536585) scale(6.682926829268)">
+    <path d="M77 27 A37 37 0 1 0 77 73" fill="none" stroke="#E09A78" stroke-width="8" stroke-linecap="round" />
+    <path d="M37 40 A16 16 0 0 0 38 61" fill="none" stroke="#B8775A" stroke-width="5" stroke-linecap="round" />
+    <circle cx="56" cy="30" r="5.4" fill="#E09A78" />
+    <path d="M44 43l10 4 15-7M54 47l-1 10-12 12m12-12 12 5 1 7" fill="none" stroke="#E09A78" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

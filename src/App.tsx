@@ -1,75 +1,67 @@
-import { X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ComponentProps } from 'react'
+import { BrainWorkspace } from '@/brain-workspace'
 import { SignIn } from '@/components/auth/sign-in'
-import { SdsbMark } from '@/components/brand/logo'
-import { AppShell } from '@/components/layout/app-shell'
-import { Toast } from '@/components/ui/toast'
+import { SdbtMark, SdsbMark } from '@/components/brand/logo'
 import { useAuth } from '@/hooks/use-auth'
-import { useBrain } from '@/hooks/use-brain'
-import { useSettings } from '@/hooks/use-settings'
 import { useTheme } from '@/hooks/use-theme'
-import { useRoute } from '@/lib/router'
-import { supabase } from '@/lib/supabase'
-import { HabitDetailView } from '@/views/habit-detail'
-import { HabitsView } from '@/views/habits'
-import { InsightsView } from '@/views/insights'
-import { HistoryView } from '@/views/history'
-import { SettingsView } from '@/views/settings'
-import { TaskDetailView } from '@/views/task-detail'
-import { TodayView } from '@/views/today'
+import { loadBody, loadedBody } from '@/lib/switch-workspace'
+import { applyWorkspace, useWorkspace, type Workspace } from '@/lib/workspace'
+
+const LazyBody = lazy(loadBody)
 
 export default function App() {
   const session = useAuth()
+  const workspace = useWorkspace()
+  // Signing in is SDSB's page, whichever address you arrived on.
+  const look: Workspace = session === null ? 'brain' : workspace
 
-  if (session === undefined) {
-    return (
-      <div className="grid min-h-dvh place-items-center" aria-busy="true">
-        <SdsbMark size={48} className="animate-pulse" />
-      </div>
-    )
-  }
+  useLayoutEffect(() => applyWorkspace(look), [look])
 
-  return session ? <SignedIn email={session.user.email ?? ''} /> : <SignIn />
+  if (session === undefined) return <Loading workspace={workspace} />
+  return session ? (
+    <SignedIn key={session.user.id} email={session.user.email ?? ''} workspace={workspace} />
+  ) : (
+    <SignIn />
+  )
 }
 
-function SignedIn({ email }: { email: string }) {
-  const brain = useBrain()
-  const route = useRoute()
+function Loading({ workspace }: { workspace: Workspace }) {
+  const Mark = workspace === 'body' ? SdbtMark : SdsbMark
+  return (
+    <div className="grid min-h-dvh place-items-center" aria-busy="true">
+      <Mark size={48} className="animate-pulse" />
+    </div>
+  )
+}
+
+function SignedIn({ email, workspace }: { email: string; workspace: Workspace }) {
   const { mode, setMode } = useTheme()
-  const settings = useSettings()
+  // Brain's data isn't requested until Brain has been opened.
+  const [brainOpened, setBrainOpened] = useState(workspace === 'brain')
+  if (workspace === 'brain' && !brainOpened) setBrainOpened(true)
+
+  // Fetch the Body chunk quietly, so the first flip doesn't wait for it.
+  useEffect(() => {
+    const t = setTimeout(() => void loadBody().catch(() => {}), 1500)
+    return () => clearTimeout(t)
+  }, [])
 
   return (
-    <AppShell route={route}>
-      {brain.error && (
-        <div
-          role="alert"
-          className="mb-4 flex items-start gap-3 rounded-xl border border-critical/40 bg-surface-1 px-4 py-3 text-[14px] text-ink"
-        >
-          <span className="flex-1">
-            <span className="font-semibold text-critical">Something didn’t save.</span> {brain.error}
-          </span>
-          <button type="button" onClick={brain.dismissError} aria-label="Dismiss" className="text-ink-muted hover:text-ink">
-            <X size={16} />
-          </button>
-        </div>
+    <>
+      {brainOpened && (
+        <BrainWorkspace active={workspace === 'brain'} email={email} mode={mode} onMode={setMode} />
       )}
-
-      {route.tab === 'today' &&
-        ('taskId' in route ? <TaskDetailView brain={brain} taskId={route.taskId} /> : <TodayView brain={brain} />)}
-      {route.tab === 'habits' &&
-        ('habitId' in route ? <HabitDetailView brain={brain} habitId={route.habitId} /> : <HabitsView brain={brain} />)}
-      {route.tab === 'insights' && <InsightsView brain={brain} />}
-      {route.tab === 'settings' && 'page' in route && <HistoryView />}
-      {route.tab === 'settings' && !('page' in route) && (
-        <SettingsView
-          settings={settings}
-          mode={mode}
-          onMode={setMode}
-          email={email}
-          onSignOut={() => void supabase.auth.signOut()}
-        />
+      {workspace === 'body' && (
+        <Suspense fallback={<Loading workspace="body" />}>
+          <Body email={email} mode={mode} onMode={setMode} />
+        </Suspense>
       )}
-
-      <Toast toast={brain.toast} onDismiss={brain.dismissToast} />
-    </AppShell>
+    </>
   )
+}
+
+/** Chosen once per visit, so a late load can't swap the component and reset the screen. */
+function Body(props: ComponentProps<typeof LazyBody>) {
+  const [Workspace] = useState(() => loadedBody() ?? LazyBody)
+  return <Workspace {...props} />
 }

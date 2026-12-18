@@ -1,39 +1,46 @@
-import { ChartColumn, ListChecks, Settings, Sprout, type LucideIcon } from 'lucide-react'
+import { Settings, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { SdsbWordmark } from '@/components/brand/logo'
-import { href, type Route } from '@/lib/router'
 import { cn } from '@/lib/utils'
 
-const TABS: { tab: Route['tab']; label: string; href: string; icon: LucideIcon }[] = [
-  { tab: 'today', label: 'Today', href: href.today, icon: ListChecks },
-  { tab: 'habits', label: 'Habits', href: href.habits, icon: Sprout },
-  { tab: 'insights', label: 'Insights', href: href.insights, icon: ChartColumn },
-]
+export type ShellTab = { tab: string; label: string; href: string; icon: LucideIcon }
 
 type Props = {
-  route: Route
+  tabs: ShellTab[]
+  /** The open tab, or 'settings'. */
+  active: string
+  settingsHref: string
+  logo: ReactNode
+  /** What tapping the logo does, read out by screen readers. */
+  switchLabel: string
+  onSwitch: () => void
   children: ReactNode
 }
 
-export function AppShell({ route, children }: Props) {
+export function AppShell({ tabs, active, settingsHref, logo, switchLabel, onSwitch, children }: Props) {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 border-b border-border bg-surface-0/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4 sm:px-6">
-          <a href={href.today} aria-label="SDSB — Today" className="mr-auto sm:mr-4">
-            <SdsbWordmark size={24} />
-          </a>
+          <button
+            type="button"
+            onClick={onSwitch}
+            aria-label={switchLabel}
+            title={switchLabel}
+            className="mr-auto -ml-2 flex h-11 cursor-pointer items-center rounded-lg px-2 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 sm:mr-2"
+          >
+            {logo}
+          </button>
 
           {/* Wider screens: tabs live in the header. */}
           <nav aria-label="Sections" className="mr-auto hidden gap-1 sm:flex">
-            {TABS.map(({ tab, label, href: to }) => (
+            {tabs.map(({ tab, label, href: to }) => (
               <a
                 key={tab}
                 href={to}
-                aria-current={route.tab === tab ? 'page' : undefined}
+                aria-current={active === tab ? 'page' : undefined}
                 className={cn(
                   'rounded-lg px-3 py-1.5 text-[14px] font-semibold transition-colors',
-                  route.tab === tab ? 'bg-surface-2 text-accent' : 'text-ink-muted hover:text-ink',
+                  active === tab ? 'bg-surface-2 text-accent' : 'text-ink-muted hover:text-ink',
                 )}
               >
                 {label}
@@ -42,12 +49,12 @@ export function AppShell({ route, children }: Props) {
           </nav>
 
           <a
-            href={href.settings}
+            href={settingsHref}
             aria-label="Settings"
-            aria-current={route.tab === 'settings' ? 'page' : undefined}
+            aria-current={active === 'settings' ? 'page' : undefined}
             className={cn(
               '-mr-2 flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-surface-2',
-              route.tab === 'settings' ? 'text-accent' : 'text-ink-secondary',
+              active === 'settings' ? 'text-accent' : 'text-ink-secondary',
             )}
           >
             <Settings size={21} aria-hidden="true" />
@@ -65,19 +72,19 @@ export function AppShell({ route, children }: Props) {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface-0/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
       >
         <div className="flex h-[52px]">
-          {TABS.map(({ tab, label, href: to, icon: Icon }) => {
-            const active = route.tab === tab
+          {tabs.map(({ tab, label, href: to, icon: Icon }) => {
+            const open = active === tab
             return (
               <a
                 key={tab}
                 href={to}
-                aria-current={active ? 'page' : undefined}
+                aria-current={open ? 'page' : undefined}
                 className={cn(
                   'flex flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold',
-                  active ? 'text-accent' : 'text-ink-muted',
+                  open ? 'text-accent' : 'text-ink-muted',
                 )}
               >
-                <Icon size={23} strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
+                <Icon size={23} strokeWidth={open ? 2.2 : 1.8} aria-hidden="true" />
                 {label}
               </a>
             )

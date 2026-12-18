@@ -9,6 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:recurrence": "esbuild scripts/check-recurrence.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-recurrence.mjs --log-level=error && node node_modules/.tmp/check-recurrence.mjs",
+    "test:workspace": "esbuild scripts/check-workspace.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-workspace.mjs --log-level=error \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" && node node_modules/.tmp/check-workspace.mjs",
+    "test:e2e": "node scripts/e2e/switch.mjs",
     "release": "bash scripts/release.sh"
   },
   "dependencies": {
@@ -31,6 +33,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "esbuild": "^0.28.2",
     "oxlint": "^1.81.0",
+    "playwright-core": "^1.66.1",
     "typescript": "~6.0.2",
     "vite": "^8.3.0"
   },
