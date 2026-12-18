@@ -62,7 +62,7 @@ check('your own code doesn’t work on you', String(await as(A, 'select accept_s
 check('a wrong code is refused', String(await as(B, `select accept_share_code('NOPE', 'Sam')`)).includes('wrong or has expired'))
 await as(B, 'select accept_share_code($1, $2)', [code, 'Sam'])
 check('both agreed: finished workouts only, without how it felt', await shared(B, A),
-  [{ id: 'w1', workout: { date: '2026-12-01', name: 'Leg day', finishedAt: '2026-12-01T11:00:00Z' } }])
+  [{ id: 'w1', workout: { date: '2026-12-01', name: 'Leg day', sets: [], finishedAt: '2026-12-01T11:00:00Z' } }])
 check('sharing still hides body data and reasons',
   ((await as(B, 'select kind from records')) as Row[]).map((r) => r.kind), ['reading'])
 check('a code works once', String(await as(C, 'select accept_share_code($1, $2)', [code, 'Eve'])).includes('wrong or has expired'))
@@ -80,3 +80,30 @@ check('AI: one request at a time per person', [await claim(A), await claim(C)], 
 await db.query(`select release_body_ai_lease('${B}', '${A}')`)
 check('AI: free again after it finishes', await claim(C), true)
 check('AI: people can’t touch the lock', refused(await as(A, `select claim_body_ai_lease('${A}', '${A}')`)))
+
+const push = (user: string, id: string, hours: number, updated_at: string) => as(user,
+  'select id, data from sync_records($1)', [JSON.stringify([{ kind: 'sleep', id, data: { hours }, updated_at, deleted: false }])])
+check('sync acknowledges the server winner even when it rejects a stale edit', [
+  await push(B, 'night', 8, '2025-12-19T09:00:00Z'),
+  await push(B, 'night', 6, '2025-12-18T09:00:00Z'),
+], [[{ id: 'night', data: { hours: 8 } }], [{ id: 'night', data: { hours: 8 } }]])
+check('separate accounts sync independently',
+  await push(C, 'night', 5, '2025-12-18T09:00:00Z'), [{ id: 'night', data: { hours: 5 } }])
+
+await db.query('select erase_user($1)', [B])
+check('account removal also releases the AI lease', await claim(A), true)
+const register = (user: string) => as(user,
+  "select register_push_device('https://push.example/device', 'public-key', 'proof-of-ownership')")
+check('an existing push endpoint can be registered to the current account', [await register(A), await register(C)],
+  [[{ register_push_device: '' }], [{ register_push_device: '' }]])
+check('the previous account stops receiving notifications on that endpoint',
+  [await as(A, 'select endpoint from push_subscriptions'), await as(C, 'select endpoint from push_subscriptions')],
+  [[], [{ endpoint: 'https://push.example/device' }]])
+
+const invite = async (user: string, name: string) =>
+  ((await as(user, 'select create_share_code($1) as code', [name])) as Row[])[0].code
+await as(B, 'select accept_share_code($1, $2)', [await invite(A, 'Alex'), 'Sam'])
+const outstanding = await invite(A, 'Alex')
+await as(A, 'select stop_sharing($1)', [B])
+check('stopping sharing also revokes your outstanding invitation',
+  String(await as(B, 'select accept_share_code($1, $2)', [outstanding, 'Sam'])).includes('wrong or has expired'))

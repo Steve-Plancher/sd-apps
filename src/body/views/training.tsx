@@ -7,7 +7,7 @@ import { WorkoutVisit } from '@/body/components/training/workout-visit'
 import { STARTER } from '@/body/data/starter'
 import { activeRoutine, exerciseName, nextStep, openWorkout, planLabel, startWorkout, visitCounts } from '@/body/lib/training'
 import { bodyHrefTo } from '@/body/router'
-import { newId, useProfile, useRecords, useStore } from '@/body/store'
+import { newId, useLocalDay, useProfile, useRecords, useStore } from '@/body/store'
 import type { Workout } from '@/body/types'
 import { PageTitle } from '@/components/layout/app-shell'
 
@@ -17,6 +17,7 @@ export function TrainingView({ id }: { id?: string }) {
   const workouts = useRecords('workout')
   const routines = useRecords('routine')
   const reviews = useRecords('review')
+  const today = useLocalDay()
   const [finished, setFinished] = useState<Workout['kind'] | null>(null)
   const confirmation = useRef<HTMLDivElement>(null)
   useEffect(() => { if (finished) confirmation.current?.focus() }, [finished])
@@ -30,17 +31,17 @@ export function TrainingView({ id }: { id?: string }) {
     const current = { items: workout.items, warmupMinutes: workout.warmupMinutes }
     const plan = workout.kind === 'full' ? { ...savedRoutine, ...current } : { ...savedRoutine, short: current }
     return <WorkoutVisit key={workout.id} workout={workout} routine={plan} workouts={workouts} reviews={reviews}
-      now={new Date()} unit={profile?.weightUnit ?? 'lb'} onFinish={setFinished} />
+      today={today} unit={profile?.weightUnit ?? 'lb'} onFinish={setFinished} />
   }
 
   const { full, short } = visitCounts(workouts)
 
   function start() {
-    if (openWorkout(store.all('workout'))) return
-    const current = activeRoutine(store.all('routine'))
+    if (openWorkout(store.latest('workout'))) return
+    const current = activeRoutine(store.latest('routine'))
     const visit = startWorkout(current, new Date())
     const id = newId()
-    store.put('workout', id, visit)
+    if (!store.put('workout', id, visit)) return
     saveVisitProgress(id, { step: nextStep(visit, []), skipped: [], routine: current })
     setFinished(null)
   }

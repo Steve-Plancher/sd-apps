@@ -62,3 +62,9 @@ check('the active week does not end the last completed run', steadyWeeks(steady,
 check('welcome back on a seven-calendar-day gap', welcomeBack([visit('2026-12-11'), b], sunday))
 check('no welcome back after a gap of six days', welcomeBack([visit('2026-12-12'), b], sunday), false)
 check('a first visit has no return gap', welcomeBack([b], sunday), false)
+
+const laterSameWeight = visit('2026-12-18', { reps: 8, repsLeft: null }, 'latest')
+check('a latest visit with missing effort breaks the two-visit streak',
+  outcomes([b, a, { ...laterSameWeight, finishedAt: '2026-12-18T16:00:00Z' }]), [])
+check('an old profile without a setup date does not break review',
+  (() => { try { return needsReason([], { ...profile, completedAt: undefined! }, null, sunday) } catch { return 'threw' } })(), false)

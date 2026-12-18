@@ -3,50 +3,84 @@ import type { Kind } from '@/body/types'
 
 export type ServerRow = { kind: Kind; id: string; data: unknown; deleted: boolean; updated_at: string; seq?: number }
 export type SyncState = 'off' | 'syncing' | 'saved' | 'waiting'
+type GetToken = (userId?: string, signal?: AbortSignal) => Promise<string>
 
 const PAGE = 500
-/** Re-read a little before the last point seen, in case two devices saved at the same moment. */
-const OVERLAP = 20
 
-/** Address of Body's own API. Unset until the server part is installed; then everything stays on the device. */
+/** Address of Body's own API. Unset until the server part is installed. */
 export const bodyApiUrl = (import.meta.env?.VITE_BODY_API_URL as string | undefined)?.replace(/\/$/, '')
 
-/** Send what the server hasn't seen, then fetch what this device hasn't. */
-export async function syncOnce(store: BodyStore, url: string, getToken: () => Promise<string>, get = fetch) {
-  const call = async (path: string, init: RequestInit = {}) => {
-    const res = await get(`${url}/${path}`, {
-      ...init, headers: { authorization: `Bearer ${await getToken()}`, 'content-type': 'application/json', ...init.headers },
-      signal: AbortSignal.timeout(20000),
-    })
-    if (!res.ok) throw new Error(`sync failed (${res.status})`)
-    return res
-  }
-  for (let rows = store.unsent(PAGE); rows.length; rows = store.unsent(PAGE)) {
-    await call('records?on_conflict=user_id,kind,id', {
-      method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows),
-    })
-    store.markSent(rows)
-  }
-  for (;;) {
-    const after = store.cursor
-    const res = await call(`records?select=kind,id,data,deleted,updated_at,seq&seq=gt.${Math.max(0, after - OVERLAP)}&order=seq&limit=${PAGE}`)
-    const rows = (await res.json()) as Required<ServerRow>[]
-    store.receive(rows)
-    if (rows.length < PAGE || store.cursor === after) return
+export async function bodyRequest<T>(
+  url: string, getToken: GetToken, init: RequestInit = {}, get = fetch, userId?: string,
+): Promise<T> {
+  const controller = new AbortController()
+  const parent = init.signal
+  parent?.throwIfAborted()
+  const abort = () => controller.abort(parent?.reason)
+  parent?.addEventListener('abort', abort, { once: true })
+  const timeout = setTimeout(() => controller.abort(), 20_000)
+  try {
+    const headers = new Headers(init.headers)
+    headers.set('authorization', `Bearer ${await getToken(userId, controller.signal)}`)
+    headers.set('content-type', 'application/json')
+    controller.signal.throwIfAborted()
+    const res = await get(url, { ...init, headers, signal: controller.signal })
+    const raw = await res.text()
+    if (!res.ok) {
+      let message: unknown
+      try { message = JSON.parse(raw)?.message } catch { /* An upstream server can return plain text. */ }
+      throw new Error(typeof message === 'string' ? message : `The server didn’t answer (${res.status}).`)
+    }
+    return (raw ? JSON.parse(raw) : null) as T
+  } finally {
+    clearTimeout(timeout)
+    parent?.removeEventListener('abort', abort)
   }
 }
 
-/** Sync on start, after changes, on reconnecting and on coming back to the app. Returns a stop function. */
-export function startSync(store: BodyStore, url: string, getToken: () => Promise<string>, onState: (s: SyncState) => void) {
+/** Send what the server hasn't seen, then fetch what this device hasn't. */
+export async function syncOnce(store: BodyStore, url: string, getToken: GetToken, get = fetch, signal?: AbortSignal) {
+  const call = <T>(path: string, init: RequestInit = {}) =>
+    bodyRequest<T>(`${url}/${path}`, getToken, { ...init, signal }, get, store.userId)
+
+  for (let rows = store.unsent(PAGE); rows.length; rows = store.unsent(PAGE)) {
+    const accepted = await call<ServerRow[]>('rpc/sync_records', {
+      method: 'POST', body: JSON.stringify({ p_rows: rows }),
+    })
+    signal?.throwIfAborted()
+    const keys = new Set(accepted.map((row) => JSON.stringify([row.kind, row.id])))
+    if (!rows.every((row) => keys.has(JSON.stringify([row.kind, row.id])))) {
+      throw new Error('The server did not confirm every record.')
+    }
+    store.markSent(rows, accepted)
+  }
+  for (;;) {
+    const after = store.cursor
+    const rows = await call<Required<ServerRow>[]>(`records?select=kind,id,data,deleted,updated_at,seq&seq=gt.${after}&order=seq&limit=${PAGE}`)
+    signal?.throwIfAborted()
+    if (!rows.length) return
+    if (!rows.every((row, i) => Number.isSafeInteger(row.seq) && row.seq > (i ? rows[i - 1].seq : after))) {
+      throw new Error('The server returned an invalid sync cursor.')
+    }
+    store.receive(rows)
+  }
+}
+
+/** Sync on start, after edits, when online again and when returning to the app. */
+export function startSync(store: BodyStore, url: string, getToken: GetToken, onState: (s: SyncState) => void) {
+  const controller = new AbortController()
   let running = false
   let again = false
-  let stopped = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let wait = 5000
 
+  const schedule = (ms: number) => {
+    clearTimeout(timer)
+    timer = setTimeout(run, ms)
+  }
   const run = async () => {
     clearTimeout(timer)
-    if (stopped) return
+    if (controller.signal.aborted) return
     if (running) {
       again = true
       return
@@ -54,25 +88,23 @@ export function startSync(store: BodyStore, url: string, getToken: () => Promise
     running = true
     onState('syncing')
     try {
-      await syncOnce(store, url, getToken)
+      await syncOnce(store, url, getToken, fetch, controller.signal)
+      if (controller.signal.aborted) return
       wait = 5000
-      if (!stopped) onState('saved')
+      if (store.hasUnsent() || again) schedule(0)
+      else onState('saved')
     } catch {
-      // Nothing is lost: unsent records stay marked and go out next time.
-      if (!stopped) onState('waiting')
-      timer = setTimeout(run, wait)
+      if (controller.signal.aborted) return
+      onState('waiting')
+      schedule(wait)
       wait = Math.min(wait * 2, 300000)
-    }
-    running = false
-    if (again) {
+    } finally {
+      running = false
       again = false
-      void run()
     }
   }
   const soon = () => {
-    if (!store.hasUnsent()) return
-    clearTimeout(timer)
-    timer = setTimeout(run, 1500)
+    if (!running && store.hasUnsent()) schedule(1500)
   }
   const onVisible = () => document.visibilityState === 'visible' && void run()
   const unsubscribe = store.subscribe(soon)
@@ -80,7 +112,7 @@ export function startSync(store: BodyStore, url: string, getToken: () => Promise
   document.addEventListener('visibilitychange', onVisible)
   void run()
   return () => {
-    stopped = true
+    controller.abort()
     clearTimeout(timer)
     unsubscribe()
     window.removeEventListener('online', run)

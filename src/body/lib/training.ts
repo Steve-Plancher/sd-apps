@@ -10,7 +10,9 @@ export function openWorkout(workouts: readonly Rec<'workout'>[]): Rec<'workout'>
 }
 
 export function activeRoutine(routines: readonly Rec<'routine'>[]): Routine & { id: string } {
-  return routines.find((routine) => routine.active) ?? { ...STARTER, id: STARTER_ID }
+  const active = routines.reduce<Rec<'routine'> | null>((current, routine) =>
+    routine.active && (!current || routine.updatedAt > current.updatedAt) ? routine : current, null)
+  return active ?? { ...STARTER, id: STARTER_ID }
 }
 
 export function startWorkout(routine: Routine & { id: string }, now: Date): Workout {
@@ -46,8 +48,9 @@ export function lastFinishedSet(exerciseId: string, workouts: readonly Rec<'work
   let last: { set: LoggedSet; date: DayKey } | null = null
   for (const workout of workouts) {
     if (!workout.finishedAt) continue
-    for (const set of workout.sets) {
-      if (set.exerciseId === exerciseId && (!last || Date.parse(set.at) >= Date.parse(last.set.at))) {
+    for (const set of workout.sets ?? []) {
+      if (set.exerciseId === exerciseId && (!last || workout.date > last.date ||
+        (workout.date === last.date && Date.parse(set.at) >= Date.parse(last.set.at)))) {
         last = { set, date: workout.date }
       }
     }
@@ -60,13 +63,13 @@ export function prefill(
   workouts: readonly Rec<'workout'>[],
   reviews: readonly Rec<'review'>[],
   unit: WeightUnit,
+  last = lastFinishedSet(exerciseId, workouts),
 ): { weight: number | null; reps: number | null; repsLeft: number | null; fromDate: DayKey | null; suggested: boolean } {
-  const last = lastFinishedSet(exerciseId, workouts)
   let weight = last?.set.weight == null ? null : convertWeight(last.set.weight, last.set.unit, unit)
   let newest = last ? Date.parse(last.set.at) : -Infinity
   let suggested = false
   for (const review of reviews) {
-    for (const suggestion of review.suggestions) {
+    for (const suggestion of review.suggestions ?? []) {
       if (suggestion.exerciseId !== exerciseId || suggestion.decision !== 'accepted' || !suggestion.decidedAt) continue
       const decided = Date.parse(suggestion.decidedAt)
       if (!(decided > newest)) continue
@@ -81,8 +84,8 @@ export function prefill(
   }
 }
 
-export function offersSecondSet(workouts: readonly Rec<'workout'>[], now: Date): boolean {
-  const today = dayKey(now)
+export function offersSecondSet(workouts: readonly Rec<'workout'>[], now: Date | DayKey): boolean {
+  const today = typeof now === 'string' ? now : dayKey(now)
   const finished = workouts.filter((workout) => workout.finishedAt && workout.date <= today)
   const first = finished.reduce<DayKey | null>((date, visit) => date === null || visit.date < date ? visit.date : date, null)
   if (!first) return false
@@ -95,7 +98,7 @@ export function offersSecondSet(workouts: readonly Rec<'workout'>[], now: Date):
 export function visitCounts(workouts: readonly Rec<'workout'>[]): { full: number; short: number } {
   const counts = { full: 0, short: 0 }
   for (const workout of workouts) {
-    if (workout.finishedAt) counts[workout.kind]++
+    if (workout.finishedAt) counts[workout.kind === 'short' ? 'short' : 'full']++
   }
   return counts
 }
@@ -141,8 +144,8 @@ export const exerciseName = (id: string) => EXERCISE_BY_ID[id]?.name ?? id.repla
 export const planLabel = ({ sets, reps }: RoutineItem) => `${sets} ${sets === 1 ? 'set' : 'sets'} of ${reps}`
 
 export function setLabel(set: LoggedSet) {
-  const weight = set.weight === null ? `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}` : `${tidy(set.weight)} ${set.unit} × ${set.reps}`
-  return set.repsLeft === null ? weight : `${weight}, ${set.repsLeft === 5 ? '5+' : set.repsLeft} left`
+  const weight = set.weight == null ? `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}` : `${tidy(set.weight)} ${set.unit} × ${set.reps}`
+  return set.repsLeft == null ? weight : `${weight}, ${set.repsLeft === 5 ? '5+' : set.repsLeft} left`
 }
 
 export function stepName(step: string) {
@@ -154,7 +157,7 @@ export function stepName(step: string) {
 export type SetValues = Pick<LoggedSet, 'weight' | 'unit' | 'reps' | 'repsLeft'>
 
 export function initialSet(item: RoutineItem, previous: LoggedSet | undefined, defaults: ReturnType<typeof prefill>, unit: WeightUnit): SetValues {
-  let weight = defaults.weight === null ? null : Number(tidy(defaults.weight))
+  let weight = defaults.weight
   if (previous) {
     weight = previous.weight
     if (weight !== null && previous.unit !== unit) weight = Number(tidy(convertWeight(weight, previous.unit, unit)))

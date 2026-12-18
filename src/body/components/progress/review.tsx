@@ -1,5 +1,5 @@
 import { CalendarCheck, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { EXERCISE_BY_ID } from '@/body/data/exercises'
 import { isAssisted, needsReason, reviewReady, reviewSuggestions, steadyWeeks } from '@/body/lib/coach'
 import { reviewDateLabel, sampleCount } from '@/body/lib/progress'
@@ -27,29 +27,41 @@ function ReviewCard({ weekStart, workouts, profile, now, reviews }: {
   const [announcement, setAnnouncement] = useState('')
   const review = reviews.find((r) => r.id === weekStart) ?? null
   const ask = needsReason(workouts, profile, review, now)
-  const suggestions = reviewSuggestions(workouts, reviews, weekStart, profile.weightUnit)
+  const suggestions = useMemo(() => reviewSuggestions(workouts, reviews, weekStart, profile.weightUnit),
+    [workouts, reviews, weekStart, profile.weightUnit])
   const weeks = steadyWeeks(workouts, profile, now)
   const count = visitsInWeek(workouts, weekStart).length
 
-  if (!ask && !suggestions.length && weeks < 4 && !review?.reasonDone) return null
+  if (!ask && !count && !suggestions.length && !review?.reasonDone) return null
 
-  function save(change: (current: Review) => Review, message: string) {
-    const liveReviews = store.all('review')
-    const current = liveReviews.find((r) => r.id === weekStart)
-    const next = reviewSuggestions(store.all('workout'), liveReviews, weekStart, profile.weightUnit)
-    store.put('review', weekStart, change({ weekStart, reason: null, note: '', reasonDone: false, ...current, suggestions: next }))
-    setAnnouncement(store.error ? 'The review could not be saved on this device.' : message)
+  function save(change: (current: Review, liveWorkouts: Rec<'workout'>[], liveProfile: Profile, now: Date) => Review | null, message: string) {
+    const currentTime = new Date()
+    const liveProfile = store.latest('profile')[0]
+    if (!liveProfile || reviewReady(currentTime).weekStart !== weekStart) return
+    const liveReviews = store.latest('review')
+    const liveWorkouts = store.latest('workout')
+    const next = reviewSuggestions(liveWorkouts, liveReviews, weekStart, liveProfile.weightUnit)
+    const saved = store.update('review', weekStart, (review) => {
+      const suggestions = [...(review?.suggestions ?? []).filter((item) => item.decision),
+        ...next.filter((item) => !item.decision && !review?.suggestions.some((stored) => stored.exerciseId === item.exerciseId && stored.decision))]
+      return change({ weekStart, reason: null, note: '', reasonDone: false, ...review, suggestions }, liveWorkouts, liveProfile, currentTime)
+    })
+    setAnnouncement(saved ? message : store.error ? 'The review could not be saved on this device.' : 'The review has changed. Check it again.')
   }
 
   function answer(selected: MissReason | null) {
-    save((current) => current.reasonDone ? current : { ...current, reason: selected, note: selected ? note.trim() : '', reasonDone: true },
-      selected ? 'Answer saved.' : 'Question skipped.')
+    save((current, liveWorkouts, liveProfile, currentTime) => needsReason(liveWorkouts, liveProfile, current, currentTime)
+      ? { ...current, reason: selected, note: selected ? note.trim() : '', reasonDone: true } : null,
+    selected ? 'Answer saved.' : 'Question skipped.')
   }
 
-  function decide(exerciseId: string, decision: NonNullable<Suggestion['decision']>) {
+  function decide(shown: Suggestion, decision: NonNullable<Suggestion['decision']>) {
     const decidedAt = new Date().toISOString()
-    save((current) => ({ ...current, suggestions: current.suggestions.map((item) => item.exerciseId === exerciseId && !item.decision
-      ? { ...item, decision, decidedAt } : item) }), decision === 'accepted' ? 'Suggestion accepted.' : 'Kept the same.')
+    save((current) => {
+      const match = current.suggestions.find((item) => item.exerciseId === shown.exerciseId && !item.decision &&
+        item.action === shown.action && item.unit === shown.unit && item.from === shown.from && item.to === shown.to)
+      return match ? { ...current, suggestions: current.suggestions.map((item) => item === match ? { ...item, decision, decidedAt } : item) } : null
+    }, decision === 'accepted' ? 'Suggestion accepted.' : 'Kept the same.')
   }
 
   return <section aria-labelledby="weekly-review-title" className={`${panel} mb-5 p-4 sm:p-5`}>
@@ -89,7 +101,7 @@ function ReviewCard({ weekStart, workouts, profile, now, reviews }: {
   </section>
 }
 
-function SuggestionRow({ item, onDecide }: { item: Suggestion; onDecide: (id: string, decision: 'accepted' | 'declined') => void }) {
+function SuggestionRow({ item, onDecide }: { item: Suggestion; onDecide: (item: Suggestion, decision: 'accepted' | 'declined') => void }) {
   const name = EXERCISE_BY_ID[item.exerciseId]?.name ?? item.exerciseId
   const assisted = isAssisted(item.exerciseId)
   const target = item.action === 'hold' ? `Stay at ${tidy(item.from)} ${item.unit}` : null
@@ -102,8 +114,8 @@ function SuggestionRow({ item, onDecide }: { item: Suggestion; onDecide: (id: st
     <p className="mt-0.5 text-[14px] text-ink-secondary">{item.why}</p>
     {item.decision ? <p className="mt-2 text-[14px] font-semibold text-accent">{item.decision === 'accepted' ? 'Accepted' : 'Kept the same'}</p>
       : <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className={primary} aria-label={`Accept suggestion for ${name}`} onClick={() => onDecide(item.exerciseId, 'accepted')}>Accept</button>
-        <button type="button" className={button} aria-label={`Keep the same for ${name}`} onClick={() => onDecide(item.exerciseId, 'declined')}>Keep the same</button>
+        <button type="button" className={primary} aria-label={`Accept suggestion for ${name}`} onClick={() => onDecide(item, 'accepted')}>Accept</button>
+        <button type="button" className={button} aria-label={`Keep the same for ${name}`} onClick={() => onDecide(item, 'declined')}>Keep the same</button>
       </div>}
   </>
 }

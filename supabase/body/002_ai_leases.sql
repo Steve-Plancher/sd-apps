@@ -40,3 +40,19 @@ revoke all on function public.claim_body_ai_lease(uuid, uuid) from public, anon,
 revoke all on function public.release_body_ai_lease(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.claim_body_ai_lease(uuid, uuid) to service_role;
 grant execute on function public.release_body_ai_lease(uuid, uuid) to service_role;
+
+-- Removing an account clears its Body data too. Server-side only.
+create function public.erase_user(p_user uuid)
+returns void
+language sql
+set search_path = ''
+as $$
+  delete from public.records where user_id = p_user;
+  delete from public.share_codes where owner_id = p_user;
+  delete from public.shares where p_user in (owner_id, viewer_id);
+  delete from public.reminder_settings where user_id = p_user;
+  delete from public.push_subscriptions where user_id = p_user;
+  delete from public.body_ai_leases where user_id = p_user;
+  delete from public.reminder_log where user_id = p_user;
+$$;
+revoke all on function public.erase_user(uuid) from public, anon, authenticated;
