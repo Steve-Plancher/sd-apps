@@ -150,7 +150,7 @@ try {
   const white = await p.evaluate(async (list) => {
     const counts = []
     for (const f of list) {
-      const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${f}`)).blob())
+      const img = await createImageBitmap(new Blob([Uint8Array.from(atob(f), (c) => c.charCodeAt(0))], { type: 'image/png' }))
       const c = new OffscreenCanvas(img.width, img.height).getContext('2d')
       c.drawImage(img, 0, 0)
       const d = c.getImageData(0, 0, img.width, img.height).data
