@@ -1,18 +1,53 @@
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { showAppIcon } from '@/lib/app-icon'
+import { isWelcomeHash, readEmailLink, type EmailLink } from '@/lib/email-code'
 
 /** The two sides of the app. The address decides which one is showing. */
 export type Workspace = 'brain' | 'body'
 
-/** Body addresses start with #/body; everything else is Brain. */
-export const workspaceOf = (hash: string): Workspace => (/^#\/body(\/|$)/.test(hash) ? 'body' : 'brain')
-
-const subscribe = (onChange: () => void) => {
-  window.addEventListener('hashchange', onChange)
-  return () => window.removeEventListener('hashchange', onChange)
+/** Welcome links sit before either workspace. */
+export function workspaceOf(hash: string): Workspace | 'welcome' {
+  if (isWelcomeHash(hash)) return 'welcome'
+  return /^#\/body(\/|$)/.test(hash) ? 'body' : 'brain'
 }
 
-export const useWorkspace = (): Workspace => useSyncExternalStore(subscribe, () => workspaceOf(window.location.hash))
+type AppAddress = { workspace: Workspace } | { workspace: 'welcome'; link: EmailLink; visit: number }
+
+// Scrub an incoming welcome address before the auth client reads URL parameters.
+let incoming: { hash: string; link: EmailLink } | undefined
+if (typeof window !== 'undefined' && isWelcomeHash(window.location.hash)) {
+  const link = readEmailLink(window.location, window.history)
+  incoming = { hash: window.location.hash, link }
+}
+
+export function useAppAddress() {
+  const [address, setAddress] = useState<AppAddress>()
+  const lastHash = useRef<string>(undefined)
+  const visit = useRef(0)
+
+  useLayoutEffect(() => {
+    function read() {
+      const { hash } = window.location
+      if (hash === lastHash.current) return
+      const workspace = workspaceOf(hash)
+      if (workspace === 'welcome') {
+        const link = incoming?.hash === hash ? incoming.link : readEmailLink(window.location, window.history)
+        setAddress({ workspace, link, visit: ++visit.current })
+      } else {
+        setAddress((current) => current?.workspace === workspace ? current : { workspace })
+      }
+      incoming = undefined
+      // Remember the scrubbed address so Strict Mode's second setup keeps the link in memory.
+      lastHash.current = window.location.hash
+    }
+
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+
+  return address
+}
 
 /** Browser bar colours, matching --surface-0 in index.css. */
 const BAR: Record<Workspace, { light: string; dark: string }> = {
