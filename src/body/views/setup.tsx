@@ -1,87 +1,73 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { MeasurementField, panel, primary, secondary } from '@/body/components/measure/fields'
+import { useReducedMotion } from 'motion/react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { MeasurementField } from '@/body/components/measure/fields'
 import {
-  GoalFields, PersonalFields, SafetyFields, ScheduleFields,
-} from '@/body/components/measure/profile-fields'
-import { SITE_LABELS, dateLabel, decimal, personalError, positive, profileAnswers, profileDraft, scheduleError, type ProfileDraft } from '@/body/lib/measure'
+  BirthdayAnswer, GenderAnswer, GoalAnswer, HeightAnswer, ModelAnswer, SafetyAnswer, WeekAnswer, WeightAnswer,
+} from '@/body/components/setup/answers'
+import {
+  QUESTION, SITES, heightUnits, isTapeSite, readDraft, readingsFor, stepError, stepsFor, weightText, type Draft, type Step,
+} from '@/body/components/setup/draft'
+import { SetupScreen } from '@/body/components/setup/screen'
+import { STARTER } from '@/body/data/starter'
+import { highlightFor } from '@/body/lib/home'
+import { SITE_LABELS, dateLabel, decimal, positive, profileAnswers, type ProfileDraft } from '@/body/lib/measure'
 import { dayKey, nextMonthStart } from '@/body/lib/week'
-import { newId, useStore } from '@/body/store'
-import { TAPE_SITES, type Reading } from '@/body/types'
-import { PageTitle } from '@/body/shell'
-import type { DayKey } from '@/lib/dates'
+import { stage, useCue, type Cue } from '@/body/stage'
+import { newId, useLocalDay, useStore, type BodyStore } from '@/body/store'
+import type { LengthUnit, Reading } from '@/body/types'
 
-type Measurement = { value: string; unit: Reading['unit'] }
-type Measurements = Partial<Record<Reading['site'], Measurement>>
-type Attempt = { date: DayKey; ids: Record<Reading['site'], string> }
-type Draft = {
-  step: number
-  profile: ProfileDraft
-  measurements: Measurements
-  attempt?: Attempt
-  /** Tape measurements can wait until the 1st of next month. */
-  tapeLater?: boolean
+const STARTER_CUE: Cue = { focus: 'body', highlight: highlightFor(STARTER.items), label: '3D body showing the muscles in your first workout.' }
+const SAVE_ERROR = 'Your setup could not be saved on this device. Please try again.'
+
+function cueFor(step: Step): Cue {
+  if (isTapeSite(step)) return { focus: step, rings: [{ site: step, trend: 'same' }], label: `3D body showing where to measure your ${SITE_LABELS[step].toLowerCase()}.` }
+  if (step === 'welcome' || step === 'goal') return STARTER_CUE
+  return step === 'safety' ? { focus: 'torso', label: '3D body showing the upper body.' } : { focus: 'body' }
 }
-const SITES = ['weight', ...TAPE_SITES] as const
-const STEPS = [
-  { title: 'Your goal' },
-  { title: 'Gym visits' },
-  { title: 'About you' },
-  { title: 'Weight' },
-  { title: 'Tape measurements', sites: TAPE_SITES.slice(0, 4) },
-  { title: 'Tape measurements', sites: TAPE_SITES.slice(4) },
-  { title: 'Safety check' },
-]
 
-function readDraft(key: string): Draft {
-  try {
-    // Earlier drafts lived in sessionStorage, which a closed tab forgets.
-    const raw = localStorage.getItem(key) ?? sessionStorage.getItem(key)
-    if (raw) {
-      const draft = JSON.parse(raw) as Draft
-      if (draft.profile && draft.measurements && Number.isInteger(draft.step) && draft.step >= 0 && draft.step < STEPS.length) {
-        const attempt = draft.attempt && SITES.every((site) => typeof draft.attempt?.ids?.[site] === 'string') ? draft.attempt : undefined
-        return { ...draft, profile: { ...profileDraft(), ...draft.profile }, attempt }
-      }
-    }
-  } catch {
-    // Setup is still usable when storage is unavailable.
+async function saveAnswers(store: BodyStore, next: Draft, attempt: NonNullable<Draft['attempt']>, now: Date): Promise<boolean> {
+  const readings = readingsFor(next, attempt.date)
+  for (const reading of readings) {
+    if (!await store.put('reading', attempt.ids[reading.site], reading)) return false
   }
-  return { step: 0, profile: profileDraft(), measurements: {} }
+  // A prior attempt can have saved a reading that the person has since skipped.
+  if (next.attempt) {
+    for (const { id, site } of store.all('reading')) {
+      if (id === attempt.ids[site] && !readings.some((reading) => reading.site === site) && !await store.remove('reading', id)) return false
+    }
+  }
+  return store.put('profile', 'profile', { ...profileAnswers(next.profile), completedAt: now.toISOString() })
 }
 
-function missingMeasurement(values: Measurements, sites: readonly Reading['site'][]): string {
-  const missing = sites.find((site) => !positive(decimal(values[site]?.value ?? '')))
-  return missing ? `Enter a number greater than zero for ${SITE_LABELS[missing].toLowerCase()}.` : ''
-}
-
-function stepError(draft: Draft, step: number): string {
-  if (step === 1) return scheduleError(draft.profile)
-  if (step === 2) return personalError(draft.profile)
-  if (step === 3) return missingMeasurement(draft.measurements, ['weight'])
-  const sites = STEPS[step].sites
-  if (sites) return draft.tapeLater ? '' : missingMeasurement(draft.measurements, sites)
-  if (step === STEPS.length - 1 && typeof draft.profile.safetyFlag !== 'boolean') return 'Answer Yes or No to finish setup.'
-  return ''
-}
-
-/** Mount inside the account's BodyStoreProvider before opening the Body tabs. */
 export function SetupView({ userId }: { userId: string }) {
   const store = useStore()
-  const key = `sdbt:${userId}:setup-draft-v2`
-  const [draft, setDraft] = useState(() => readDraft(key))
+  const today = useLocalDay()
+  const still = useReducedMotion()
+  const key = `sdbt:${userId}:setup-draft-v3`
+  const previousKey = `sdbt:${userId}:setup-draft-v2`
+  const [draft, setDraft] = useState(() => readDraft(key, previousKey))
+  const latest = useRef(draft)
+  const pending = useRef<number | undefined>(undefined)
+  const savingNow = useRef(false)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [draftWarning, setDraftWarning] = useState('')
-  const title = useRef<HTMLHeadingElement>(null)
+  const [slide, setSlide] = useState(0)
   const { step, profile, measurements } = draft
-  const last = step === STEPS.length - 1
-  const sites = STEPS[step].sites
-
-  useEffect(() => {
-    title.current?.focus()
-  }, [step])
+  const path = stepsFor(draft)
+  const index = path.indexOf(step)
+  const tapeSite = isTapeSite(step) ? step : undefined
+  const site = step === 'weight' ? step : tapeSite
+  const field = tapeSite ? measurements[tapeSite] : undefined
+  const tapeUnit = field?.value ? field.unit : profile.lengthUnit
+  const last = tapeSite && index === path.length - 1
+  useCue(useMemo(() => cueFor(step), [step]))
+  useEffect(() => () => window.clearTimeout(pending.current), [])
 
   function remember(next: Draft) {
+    latest.current = next
     setDraft(next)
+    setError('')
     try {
       localStorage.setItem(key, JSON.stringify(next))
       setDraftWarning('')
@@ -90,110 +76,186 @@ export function SetupView({ userId }: { userId: string }) {
     }
   }
 
+  function move(next: Draft, to: Step, direction: 1 | -1) {
+    setSlide(direction * 24)
+    remember({ ...next, step: to })
+  }
+
+  function edit(change: (current: Draft) => Draft) {
+    const current = latest.current
+    if (current.step === step && !savingNow.current) remember(change(current))
+  }
+
   function updateProfile(patch: Partial<ProfileDraft>) {
-    remember({ ...draft, profile: { ...profile, ...patch } })
-    setError('')
+    edit((current) => ({ ...current, profile: { ...current.profile, ...patch } }))
   }
 
-  function measurementField(site: Reading['site']) {
-    const field = measurements[site]
-    const unit = field?.value ? field.unit : site === 'weight' ? profile.weightUnit : profile.lengthUnit
-    return (
-      <MeasurementField key={site} site={site} unit={unit} model={profile.bodyModel || 'male'}
-        value={field?.value ?? ''} onChange={(value) => {
-          remember({ ...draft, measurements: { ...measurements, [site]: { value, unit } } })
-          setError('')
-        }} />
-    )
+  function changeUnits(unit: LengthUnit) {
+    edit((current) => {
+      if (unit === current.profile.lengthUnit) return current
+      const profile = { ...current.profile, ...heightUnits(current.profile, unit) }
+      const weight = current.measurements.weight
+      const value = decimal(weight?.value ?? '')
+      if (!weight || !positive(value)) return { ...current, profile }
+      const text = weightText({ ...current, profile })
+      return { ...current, profile, measurements: { ...current.measurements, weight: { value: text, unit: profile.weightUnit } } }
+    })
   }
 
-  async function next(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const invalidStep = STEPS.findIndex((_, index) => index <= step && stepError(draft, index))
-    if (invalidStep >= 0) {
-      if (invalidStep !== step) remember({ ...draft, step: invalidStep })
-      setError(stepError(draft, invalidStep))
-      return
-    }
-    setError('')
-    if (!last) {
-      remember({ ...draft, step: step + 1 })
-      return
-    }
+  function record(site: Reading['site'], value: string, unit: Reading['unit']) {
+    edit((current) => ({ ...current, measurements: { ...current.measurements, [site]: { value, unit } } }))
+  }
 
+  async function finish(next: Draft) {
+    if (savingNow.current) return
+    const invalid = stepsFor(next).find((step) => stepError(next, step))
+    if (invalid) {
+      move(next, invalid, -1)
+      setError(stepError(next, invalid))
+      return
+    }
+    savingNow.current = true
+    setSaving(true)
     const now = new Date()
-    const attempt = draft.attempt ?? {
+    const attempt = next.attempt ?? {
       date: dayKey(now),
-      ids: Object.fromEntries(SITES.map((site) => [site, newId()])) as Attempt['ids'],
+      ids: Object.fromEntries(SITES.map((site) => [site, newId()])) as NonNullable<Draft['attempt']>['ids'],
     }
-    remember({ ...draft, attempt })
-    for (const site of SITES) {
-      const field = measurements[site]
-      if (!field || !positive(decimal(field.value))) continue
-      const saved = await store.put('reading', attempt.ids[site], {
-        site, value: decimal(field.value), date: attempt.date, unit: field.unit,
-      })
-      if (!saved) {
-        setError('Your setup could not be saved on this device. Free some space, then try again.')
-        return
-      }
-    }
-    if (!await store.put('profile', 'profile', { ...profileAnswers(profile), completedAt: now.toISOString() })) {
-      setError('Your setup could not be saved on this device. Free some space, then try again.')
+    remember({ ...next, attempt })
+    if (!await saveAnswers(store, next, attempt, now)) {
+      savingNow.current = false
+      setSaving(false)
+      setError(SAVE_ERROR)
       return
     }
     try {
-      localStorage.removeItem(key)
-      sessionStorage.removeItem(key)
+      for (const savedKey of [key, previousKey]) {
+        localStorage.removeItem(savedKey)
+        sessionStorage.removeItem(savedKey)
+      }
     } catch {
       // The profile is already saved.
     }
+    location.hash = '#/body/home'
+    window.setTimeout(() => { if (location.hash === '#/body/home') stage.sweep(true) }, 600)
+  }
+
+  function advance(next: Draft) {
+    window.clearTimeout(pending.current)
+    const issue = stepError(next, step)
+    if (issue) {
+      setError(issue)
+      return
+    }
+    const steps = stepsFor(next)
+    const following = steps[steps.indexOf(step) + 1]
+    if (following) move(next, following, 1)
+    else void finish(next)
+  }
+
+  function pick(patch: Partial<ProfileDraft>) {
+    const current = latest.current
+    if (current.step !== step || savingNow.current) return
+    const next = { ...current, goalPicked: step === 'goal' || current.goalPicked, profile: { ...current.profile, ...patch } }
+    window.clearTimeout(pending.current)
+    remember(next)
+    if (still) advance(next)
+    else pending.current = window.setTimeout(() => advance(next), 250)
+  }
+
+  function submit() {
+    const current = latest.current
+    if (current.step !== step || savingNow.current) return
+    if (step === 'tape') return advance({ ...current, measureNow: true })
+    if (step === 'safety') return advance({ ...current, profile: { ...current.profile, safetyFlag: current.profile.safetyFlag ?? false } })
+    if (!site) return advance(current)
+
+    const value = site === 'weight' ? weightText(current) : current.measurements[site]?.value ?? ''
+    if (!positive(decimal(value))) {
+      setError('Enter a number greater than zero.')
+      return
+    }
+    const unit = site === 'weight' ? current.profile.weightUnit : tapeUnit
+    advance({ ...current, measurements: { ...current.measurements, [site]: { value, unit } } })
+  }
+
+  function skipReading() {
+    const current = latest.current
+    if (!site || current.step !== step || savingNow.current) return
+    const measurements = { ...current.measurements }
+    delete measurements[site]
+    advance({ ...current, measurements })
+  }
+
+  let answer: ReactNode
+  let primary = last ? 'Finish setup' : 'Continue'
+  let alternate: { label: string; run: () => void } | undefined
+  let disabled = false
+  switch (step) {
+    case 'welcome':
+      answer = <p className="text-[16px] text-ink-secondary">A few quick questions, about a minute. You can change every answer later.</p>
+      primary = 'Start'
+      break
+    case 'goal':
+      answer = <GoalAnswer value={draft.goalPicked ? profile.goal : ''} onPick={(goal) => pick({ goal })} />
+      disabled = !draft.goalPicked
+      break
+    case 'gender':
+      answer = <GenderAnswer value={profile.gender} onPick={(gender) => pick({
+        gender, bodyModel: gender === 'other' ? (profile.gender === 'other' ? profile.bodyModel : '') : gender,
+      })} />
+      disabled = !profile.gender
+      break
+    case 'bodyModel':
+      answer = <ModelAnswer value={profile.bodyModel} onPick={(bodyModel) => pick({ bodyModel })} />
+      disabled = !profile.bodyModel
+      break
+    case 'birthday':
+      answer = <BirthdayAnswer value={profile.birthday} today={today} onChange={(birthday) => updateProfile({ birthday })} />
+      break
+    case 'height':
+      answer = <HeightAnswer profile={profile} update={updateProfile} changeUnits={changeUnits} />
+      break
+    case 'weight':
+      answer = <WeightAnswer unit={profile.weightUnit} text={weightText(draft)} onChange={(value) => record('weight', value, profile.weightUnit)} />
+      alternate = { label: 'Skip for now', run: skipReading }
+      break
+    case 'week':
+      answer = <WeekAnswer profile={profile} update={updateProfile} daysEdited={draft.daysEdited}
+        editDays={(likelyDays) => edit((current) => ({ ...current, daysEdited: true, profile: { ...current.profile, likelyDays } }))} />
+      break
+    case 'safety':
+      answer = <SafetyAnswer flagged={profile.safetyFlag === true} />
+      if (profile.safetyFlag) {
+        alternate = { label: 'No, none of these', run: () => {
+          const current = latest.current
+          advance({ ...current, profile: { ...current.profile, safetyFlag: false } })
+        } }
+      } else {
+        primary = 'No, none of these'
+        alternate = { label: 'Yes, something applies', run: () => updateProfile({ safetyFlag: true }) }
+      }
+      break
+    case 'tape':
+      answer = <p className="text-[16px] text-ink-secondary">A tape measure shapes the 3D body like yours. It takes about five minutes, and mornings before eating are best.</p>
+      primary = 'Measure now'
+      alternate = { label: `Remind me on ${dateLabel(nextMonthStart(today))}`, run: () => void finish({ ...latest.current, measureNow: false }) }
+      break
+    default:
+      answer = <MeasurementField site={step} unit={tapeUnit} model={profile.bodyModel || 'male'} value={field?.value ?? ''}
+        onChange={(value) => record(step, value, tapeUnit)} />
+      alternate = { label: 'Skip this one', run: skipReading }
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg">
-      <PageTitle title="Set up Body" />
-      <div className="mb-4">
-        <label htmlFor="setup-progress" className="text-[14px] font-semibold text-ink-secondary">
-          Step {step + 1} of {STEPS.length}
-        </label>
-        <progress id="setup-progress" value={step + 1} max={STEPS.length}
-          className="mt-1 block h-2 w-full overflow-hidden rounded-full border-0 bg-surface-2 [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-surface-2 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent" />
-      </div>
-
-      <form className={panel} onSubmit={(event) => void next(event)} noValidate>
-        <h2 ref={title} tabIndex={-1} className="mb-4 outline-none text-[22px] font-bold tracking-tight text-ink">
-          {STEPS[step].title}
-        </h2>
-        <div className="space-y-3">
-          {step === 0 && <GoalFields draft={profile} update={updateProfile} />}
-          {step === 1 && <ScheduleFields draft={profile} update={updateProfile} />}
-          {step === 2 && <PersonalFields draft={profile} update={updateProfile} />}
-          {step === 3 && measurementField('weight')}
-          {sites && (
-            <div className="rounded-xl bg-surface-2 p-3 text-[15px] text-ink-secondary">
-              <p>Measure first thing in the morning, before you eat, for the most accurate numbers.</p>
-              <button type="button" className={`${secondary} mt-1 -ml-3`} onClick={() => {
-                setError('')
-                remember({ ...draft, tapeLater: true, step: STEPS.length - 1 })
-              }}>Skip until {dateLabel(nextMonthStart(dayKey()))}</button>
-            </div>
-          )}
-          {sites?.map(measurementField)}
-          {last && <SafetyFields draft={profile} update={updateProfile} />}
-        </div>
-        {error && <p role="alert" className="mt-3 text-[15px] font-semibold text-critical">{error}</p>}
-        <div className="mt-5 flex justify-between gap-3">
-          {step > 0 && (
-            <button type="button" className={secondary} onClick={() => {
-              setError('')
-              remember({ ...draft, step: step - 1 })
-            }}>Back</button>
-          )}
-          <button type="submit" className={`${primary} ml-auto`}>{last ? 'Finish setup' : 'Continue'}</button>
-        </div>
-        {draftWarning && <p role="status" className="mt-3 text-[14px] text-ink-secondary">{draftWarning}</p>}
-      </form>
-    </div>
+    <SetupScreen step={step} title={isTapeSite(step) ? SITE_LABELS[step] : QUESTION[step]} number={index + 1} total={path.length}
+      slide={slide} submit={submit} primary={primary} alternate={alternate} disabled={disabled} saving={saving}
+      safetyNote={step === 'safety' && profile.safetyFlag === true}
+      error={error} draftWarning={draftWarning} back={index > 0 ? () => {
+        window.clearTimeout(pending.current)
+        move(latest.current, path[index - 1], -1)
+      } : undefined}>
+      {answer}
+    </SetupScreen>
   )
 }
