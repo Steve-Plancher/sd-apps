@@ -50,7 +50,7 @@ export function BodySettingsView({ id, userId, email, mode, onMode, sync }: Prop
       <div className={card}>
         <LinkRow href={bodyHrefTo('settings', 'credits')} icon={<BadgeCheck size={20} />}>Credits</LinkRow>
       </div>
-      <VersionFooter name="SDBT" />
+      <VersionFooter app="body" />
     </>
   )
 }

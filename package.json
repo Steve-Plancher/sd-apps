@@ -20,6 +20,7 @@
     "preview": "vite preview",
     "test:recurrence": "esbuild scripts/check-recurrence.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-recurrence.mjs --log-level=error && node node_modules/.tmp/check-recurrence.mjs",
     "test:workspace": "esbuild scripts/check-workspace.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-workspace.mjs --log-level=error \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" && node node_modules/.tmp/check-workspace.mjs",
+    "test:updates": "esbuild scripts/check-updates.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/check-updates.mjs --log-level=error && node node_modules/.tmp/check-updates.mjs",
     "test:install": "esbuild scripts/check-install.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/check-install.mjs --log-level=error && node node_modules/.tmp/check-install.mjs",
     "test:body": "node scripts/body/run.mjs",
     "test:brain-db": "esbuild scripts/check-brain-database.ts --bundle --platform=node --format=esm --external:@electric-sql/pglite --outfile=node_modules/.tmp/check-brain-database.mjs --log-level=error && node node_modules/.tmp/check-brain-database.mjs",

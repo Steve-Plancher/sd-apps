@@ -66,7 +66,7 @@ export { brainServer }
 
 /** `records` go into localStorage, where the older version kept them, so every test starts with the copy. */
 /** A fresh signed-in (by default) page; every request outside this machine is refused and reported. */
-export async function open(hash = '', { size = 'phone', signedIn = true, setup = true, records = {}, theme, brain, ...options } = {}) {
+export async function open(hash = '', { size = 'phone', signedIn = true, setup = true, records = {}, theme, brain, seen = '999.0.0', ...options } = {}) {
   brainServer.reset(brain)
   const context = await browser.newContext({ viewport: SIZES[size], hasTouch: size === 'phone', colorScheme: 'light', ...options })
   const page = await context.newPage()
@@ -80,14 +80,16 @@ export async function open(hash = '', { size = 'phone', signedIn = true, setup =
   const all = { ...(setup ? { profile: { profile: PROFILE } } : {}), ...records }
   const seed = Object.entries(all).map(([kind, rows]) => [store(kind), JSON.stringify(Object.fromEntries(
     Object.entries(rows).map(([id, data]) => [id, { id, updatedAt: '2026-12-01T12:00:00.000Z', dirty: true, data }])))])
-  await context.addInitScript(([session, mode, rows]) => {
+  await context.addInitScript(([session, mode, rows, seen]) => {
     // Only once: a refresh must find what the app itself saved.
     if (localStorage.getItem('e2e-seeded')) return
     localStorage.setItem('e2e-seeded', '1')
     for (const [k, v] of rows) localStorage.setItem(k, v)
     if (session) localStorage.setItem('sb-127-auth-token', JSON.stringify(session))
     if (mode) localStorage.setItem('sdsb-theme', mode)
-  }, [signedIn ? SESSION : null, theme ?? null, seed])
+    // The What's new window has its own tests; everywhere else it has been seen.
+    if (seen) for (const app of ['sdsb', 'sdbt']) localStorage.setItem(`${app}-seen-version`, seen)
+  }, [signedIn ? SESSION : null, theme ?? null, seed, seen])
   api.requests.length = 0
   await page.goto(BASE + hash)
   return page

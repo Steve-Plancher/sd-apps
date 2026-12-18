@@ -84,6 +84,19 @@ export function SheetIn({ onAway, children, ...props }: Omit<ComponentProps<type
   )
 }
 
+/** A card that settles in the middle of the page while everything behind it dims. */
+export function CardIn(props: ComponentProps<typeof m.dialog>) {
+  const still = useReducedMotion()
+  return (
+    <m.dialog
+      initial={still ? false : { opacity: 0, y: 18, scale: 0.96, '--dim': 0 }}
+      animate={{ opacity: 1, y: 0, scale: 1, '--dim': 0.62 }}
+      transition={{ ...LAND, opacity: { duration: 0.16 }, '--dim': { duration: 0.2, ease: 'easeOut' } }}
+      {...props}
+    />
+  )
+}
+
 /** A number that rolls to its new value. It is written straight to the page, so nothing redraws on the way. */
 export function Roll({ value, format = String }: { value: number; format?: (value: number) => string }) {
   const ref = useRef<HTMLSpanElement>(null)

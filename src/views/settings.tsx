@@ -45,7 +45,7 @@ export function SettingsView({ settings, mode, onMode, email, onSignOut }: Props
       <SectionLabel>Account</SectionLabel>
       <AccountCard email={email} onSignOut={onSignOut} />
 
-      <VersionFooter name="SDSB" />
+      <VersionFooter app="brain" />
     </div>
   )
 }

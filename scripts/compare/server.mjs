@@ -48,6 +48,7 @@ const signIn = `<script>
       // Added by the comparison server only: a made-up account, and its made-up photos.
       (() => { const key = 'sb-' + location.hostname.split('.')[0] + '-auth-token', id = '${user.id}'
         if (!(localStorage.getItem(key) || '').includes(id)) localStorage.setItem(key, ${JSON.stringify(JSON.stringify(session))})
+        for (const app of ['sdsb', 'sdbt']) localStorage.getItem(app + '-seen-version') ?? localStorage.setItem(app + '-seen-version', '999.0.0')
         const seeded = 'made-up-photos', files = ${JSON.stringify(photos)}
         if (!files.length || localStorage.getItem(seeded)) return
         const wait = setInterval(async () => {

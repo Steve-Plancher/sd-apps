@@ -1,6 +1,12 @@
 // [area, feature, start address, what to do (page, the server's tables), options]
 import { SMALL } from './fake-brain.mjs'
 import { passwords } from './fake-server.mjs'
+import { readFileSync } from 'node:fs'
+import { newsSince, parseChangelog } from '../../src/lib/updates.ts'
+
+const { releases } = parseChangelog(readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8'))
+const card = (p, app) => p.getByRole('dialog', { name: `What’s new in ${app}` })
+const seenVersion = (p, app) => p.evaluate((k) => localStorage.getItem(k), `${app}-seen-version`)
 const d = (n = 0) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
 const b = (p, name) => p.getByRole('button', { name, exact: true })
 const see = (p, text) => p.getByText(text).first().waitFor()
@@ -95,6 +101,23 @@ export const FEATURES = [
     await p.evaluate(() => localStorage.removeItem('sb-127-auth-token')); await p.goto(`${base}/favicon.svg`); await p.goto(`${base}/${link}`)
     await p.getByRole('heading', { level: 1, name: 'Today' }).waitFor(); must(await token() === 'other', 'the link did not sign in')
   }],
+  ['Updates', 'after an update, each app says once what changed in it', '#/today', async (p) => {
+    for (const [app, name] of [['brain', 'SDSB'], ['body', 'SDBT']]) {
+      const news = newsSince(releases, app, '1.5.0')
+      await card(p, name).waitFor(); await card(p, name).getByText('Security update').waitFor(); await card(p, name).getByText('New features', { exact: true }).waitFor()
+      for (const line of news.lines.slice(0, 4)) await card(p, name).getByText(line, { exact: true }).waitFor()
+      await b(p, 'Got it').click(); await card(p, name).waitFor({ state: 'detached' }); must(await seenVersion(p, name.toLowerCase()) === releases[0].version, 'not remembered')
+      await p.reload(); await p.locator('h1').first().waitFor(); await p.waitForTimeout(1500); must(await card(p, name).count() === 0, 'shown twice')
+      if (app === 'brain') await b(p, 'Switch to Body').click()
+    }
+  }, { seen: '1.5.0' }],
+  ['Updates', 'never on top of a screen you opened for something else', '#/settings', async (p) => { await p.waitForTimeout(1800); must(await card(p, 'SDSB').count() === 0, 'shown on Settings'); await p.goto(p.url().replace('#/settings', '#/today')); await p.reload(); await card(p, 'SDSB').waitFor(); await b(p, 'See all updates').click(); await p.getByRole('heading', { name: 'Version 1.0.1' }).waitFor() }, { seen: '1.5.0' }],
+  ['Updates', 'See all updates, from Settings', '#/settings', async (p) => { await b(p, 'See all updates').click(); await p.getByRole('heading', { name: `Version ${releases[0].version}` }).waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').waitFor({ state: 'detached' }) }],
+  ['Updates', 'a new person gets the tour, not the news', '#/welcome/invite/good-9', async (p) => {
+    await p.getByLabel('New password').fill('made-up-password'); await b(p, 'Save password').click(); await b(p, 'Skip').click(); await p.getByRole('heading', { level: 1, name: 'Today' }).waitFor()
+    await p.waitForTimeout(1500); await p.reload(); await p.getByRole('heading', { level: 1, name: 'Today' }).waitFor(); await p.waitForTimeout(1500); must(await card(p, 'SDSB').count() === 0, 'shown in SDSB')
+    await b(p, 'Switch to Body').click(); await see(p, 'Let’s set up SDBT'); await p.waitForTimeout(1500); must(await card(p, 'SDBT').count() === 0, 'shown in SDBT')
+  }, { signedIn: false, setup: false, seen: null }],
   ['Sign-in', 'an invite: nothing is used up by opening it, then a password, the tour and the app', '#/welcome/invite/good-1', async (p) => {
     await see(p, 'Welcome to SD APPS'); must(!p.url().includes('good-1'), 'the code stayed in the address')
     const f = p.getByLabel('New password'); await f.fill('short'); must(await b(p, 'Save password').isDisabled(), 'took a short password')

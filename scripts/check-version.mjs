@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { parseChangelog } from '../src/lib/updates.ts'
 
 const root = new URL('../', import.meta.url)
 
@@ -44,6 +45,8 @@ function checkVersion(release) {
   const headings = read('CHANGELOG.md').matchAll(/^##[ \t]+(.+?)[ \t]*\r?$/gm)
   const latest = [...headings].find(([, heading]) => !/^(?:Unreleased|\[Unreleased\])$/i.test(heading))
   const changelogVersion = latest?.[1].match(/^\[?v?(\d+\.\d+\.\d+)\]?(?:$|[ \t])/)?.[1]
+  // The app shows these notes, so each version needs its type and plain lines under an app heading.
+  parseChangelog(read('CHANGELOG.md'))
   const problems = []
 
   if (lock?.version !== version) problems.push('package-lock.json version')

@@ -14,6 +14,7 @@ import { BodySettingsView } from '@/body/views/settings'
 import { SetupView } from '@/body/views/setup'
 import { TrainingView } from '@/body/views/training'
 import { BodyShell } from '@/body/shell'
+import { WhatsNew } from '@/components/whats-new'
 import type { ShellTab } from '@/components/layout/stage-shell'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { switchWorkspace } from '@/lib/switch-workspace'
@@ -93,6 +94,7 @@ function Shell({ userId, email, mode, onMode }: Props) {
       ) : (
         <PageIn><SetupView userId={userId} /></PageIn>
       )}
+      <WhatsNew app="body" who={profile ? 'ready' : arriving ? 'wait' : 'new'} />
     </BodyShell>
   )
 }

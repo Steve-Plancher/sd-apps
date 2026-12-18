@@ -4,6 +4,7 @@ import { SdsbWordmark } from '@/components/brand/logo'
 import { RingsStage } from '@/brain/stage'
 import { StageShell, type ShellTab } from '@/components/layout/stage-shell'
 import { AppMotion, PageIn, useTabPop } from '@/components/motion'
+import { WhatsNew } from '@/components/whats-new'
 import { Toast } from '@/components/ui/toast'
 import { useBrain } from '@/hooks/use-brain'
 import { useSettings } from '@/hooks/use-settings'
@@ -99,6 +100,7 @@ function Screen({ brain, settings, email, mode, onMode }: ScreenProps) {
       </PageIn>
 
       <Toast toast={brain.toast} onDismiss={brain.dismissToast} />
+      <WhatsNew app="brain" />
     </StageShell>
   )
 }

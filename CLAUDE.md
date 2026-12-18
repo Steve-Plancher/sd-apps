@@ -134,6 +134,10 @@ signed-in GitHub CLI so it also publishes a release. Vercel deploys from the
 push. The script refuses to run with uncommitted changes or when the current
 commit and `origin/main` differ. See the [release guide](docs/guide/releasing.md).
 
+**What's new window:** it reads `CHANGELOG.md` at build time (`src/lib/updates.ts`). Give each version a `Type:` line
+(New features, Security, Fixes) and plain, short lines under `### SDSB`, `### SDBT` or `### SDSB and SDBT`. The card
+(`components/whats-new.tsx`) shows once per app and device, only on a home screen, first four lines. Fixes stay quiet.
+
 **Checking a deploy landed:** check the short commit shown in Settings or find
 it in the live bundle. Build time changes the bundle hash on every build.
 

@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react'
 import { useState } from 'react'
+import { AllUpdates } from '@/components/whats-new'
 import { Segmented } from '@/components/ui/segmented'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { iconPicture, savedAppIcon, setAppIcon, type AppIcon } from '@/lib/app-icon'
@@ -65,11 +66,12 @@ export function AccountCard({ email, onSignOut }: { email: string; onSignOut: ()
   )
 }
 
-export function VersionFooter({ name }: { name: string }) {
+export function VersionFooter({ app }: { app: Workspace }) {
+  const [updates, setUpdates] = useState(false)
   return (
     <footer className="mt-8 text-center">
       <p className="text-[15px] font-semibold text-ink">
-        {name}{' '}
+        {NAMES[app]}{' '}
         <a href={releaseUrl} target="_blank" rel="noreferrer" className="text-accent">
           v{APP_VERSION}
         </a>
@@ -77,6 +79,11 @@ export function VersionFooter({ name }: { name: string }) {
       <p className="mt-0.5 text-[13px] text-ink-muted tabular-nums">
         {GIT_SHA} · {buildDate()}
       </p>
+      <button type="button" onClick={() => setUpdates(true)}
+        className="mt-1 min-h-11 rounded-2xl px-4 text-[14px] font-semibold text-accent hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent">
+        See all updates
+      </button>
+      {updates && <AllUpdates app={app} onClose={() => setUpdates(false)} />}
     </footer>
   )
 }
