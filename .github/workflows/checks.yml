@@ -1,0 +1,62 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://example.com
+          VITE_SUPABASE_PUBLISHABLE_KEY: placeholder
+          VITE_BODY_API_URL: ''
+          VITE_BODY_AI_URL: ''
+          VITE_VAPID_PUBLIC_KEY: ''
+      - run: npm run test:recurrence
+      - run: npm run test:workspace
+      - run: npm run test:rings
+      - run: npm run test:body
+      - run: npm audit --omit=dev --audit-level=high
+        if: ${{ !cancelled() }}
+      - run: npm run check-public
+        if: ${{ !cancelled() }}
+      - run: npm run check-version
+        if: ${{ !cancelled() }}
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install playwright-core install --with-deps --no-shell chromium
+      - name: Run browser tests
+        run: |
+          CHROMIUM=$(node --input-type=module -e "import { chromium } from 'playwright-core'; console.log(chromium.executablePath())")
+          test -x "$CHROMIUM"
+          CHROMIUM="$CHROMIUM" npm run test:e2e
