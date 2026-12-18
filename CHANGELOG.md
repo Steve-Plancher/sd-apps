@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.7.0 - 2026-12-18
+
 ### SDSB and SDBT
 
 - A proper welcome for invited people: a friendly email, a page to choose a password, and a short tour with drawn steps for putting the app on a phone.
