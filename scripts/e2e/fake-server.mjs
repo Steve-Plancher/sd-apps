@@ -21,7 +21,8 @@ export const SESSION = {
 /** Body's API, as simple as it can be: newest edit wins, one account. */
 const bodyRows = new Map()
 let seq = 0
-export const bodyServer = { rows: bodyRows, down: false }
+/** `down` refuses Body's requests. `dead` never answers anything, like Wi-Fi with no internet. */
+export const bodyServer = { rows: bodyRows, down: false, dead: false }
 async function bodyApi(req, url, res) {
   if (bodyServer.down) return res.writeHead(503).end()
   if (!/^Bearer .+/.test(req.headers.authorization ?? '')) return res.writeHead(401).end()
@@ -53,6 +54,7 @@ export function startFakeServer(port) {
     res.setHeader('access-control-allow-methods', '*')
     if (req.method === 'OPTIONS') return res.writeHead(204).end()
     requests.push(`${req.method} ${path}`)
+    if (bodyServer.dead) return
     if (path.startsWith('/body/v1/')) return void bodyApi(req, url, res)
     const table = path.replace('/rest/v1/', '')
     const body =

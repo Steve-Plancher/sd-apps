@@ -74,9 +74,10 @@ async function device(session = SESSION) {
 }
 const URL_ = `http://127.0.0.1:${APP}/`
 
+let p
 try {
   /* ------------------------------ no signal ------------------------------ */
-  let p = await device()
+  p = await device()
   await p.goto(`${URL_}#/body/training`)
   await button(p, 'Start workout').waitFor()
   check('first visit: the app is stored for offline use', await until(async () => (await stored(p)) === entryOf('v1') && (await workers(p)).controlled))
@@ -144,6 +145,7 @@ try {
   await p.context().close()
 
   /* ------------------------ from today's app to this one ------------------- */
+  bodyServer.rows.clear()
   site.version = 'v1'
   site.worker = OLD_WORKER
   p = await device()
@@ -155,6 +157,7 @@ try {
   await p.context().close()
 
   /* ------------------------------ old sign-in ----------------------------- */
+  bodyServer.rows.clear()
   const past = Math.floor(Date.now() / 1000) - 7200
   p = await device({ ...SESSION, expires_at: past })
   await p.goto(`${URL_}#/body/training`)
@@ -169,7 +172,17 @@ try {
   await context.setOffline(false)
   site.down = false
 
+  await p.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), ['sb-127-auth-token', { ...SESSION, expires_at: past }])
+  bodyServer.dead = true
+  site.down = true
+  await p.reload().catch(() => {})
+  await button(p, 'Start workout').waitFor({ timeout: 9000 })
+  check('Wi-Fi with no internet and an expired sign-in: opens within seconds too', true)
+  bodyServer.dead = false
+  site.down = false
+
   /* ------------------------------- reminders ------------------------------ */
+  bodyServer.rows.clear()
   await context.close()
   p = await device()
   await p.context().grantPermissions(['notifications'], { origin: URL_.slice(0, -1) })
@@ -190,6 +203,10 @@ try {
 } catch (e) {
   failed++
   console.error('FAIL ', e.message.split('\n').slice(0, 4).join(' | '))
+  console.error('      on screen:', await p.evaluate(async () => JSON.stringify({
+    at: location.href, online: navigator.onLine, controlled: !!navigator.serviceWorker?.controller, text: document.body.innerText.slice(0, 200),
+    busy: !!document.querySelector('[aria-busy]'), session: localStorage.getItem('sb-127-auth-token')?.length, caches: await caches.keys(),
+  })).catch((x) => x.message.split('\n')[0]), p.problems)
 }
 await browser.close()
 web.close()
