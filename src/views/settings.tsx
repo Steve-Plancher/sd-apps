@@ -1,12 +1,12 @@
-import { Bell, BellOff, Check, ChevronRight, History, LogOut, Share, Smartphone } from 'lucide-react'
+import { Bell, BellOff, Check, ChevronRight, History, Share, Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AccountCard, AppearancePicker, VersionFooter } from '@/components/settings/shared'
 import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
 import type { Settings } from '@/hooks/use-settings'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { REMINDER_OFFSETS, type ReminderOffset } from '@/lib/api'
 import { currentSubscription, disablePush, enablePush, pushSupport, sendTestPush } from '@/lib/push'
 import { href } from '@/lib/router'
-import { APP_VERSION, buildDate, GIT_SHA, releaseUrl } from '@/lib/version'
 import { cn } from '@/lib/utils'
 
 const OFFSET_LABELS: Record<ReminderOffset, string> = {
@@ -32,30 +32,7 @@ export function SettingsView({ settings, mode, onMode, email, onSignOut }: Props
       <PageTitle title="Settings" />
 
       <SectionLabel>Appearance</SectionLabel>
-      <div role="radiogroup" aria-label="Appearance" className="flex gap-1 rounded-xl bg-surface-2 p-1">
-        {(
-          [
-            ['system', 'System'],
-            ['light', 'Light'],
-            ['dark', 'Dark'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={mode === value}
-            onClick={() => onMode(value)}
-            className={cn(
-              'h-10 flex-1 rounded-lg text-[15px] font-semibold transition-colors',
-              mode === value ? 'bg-surface-1 text-ink shadow-sm' : 'text-ink-muted hover:text-ink',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 px-4 text-[13px] text-ink-muted">System follows your phone’s light or dark mode.</p>
+      <AppearancePicker mode={mode} onMode={onMode} />
 
       <SectionLabel>Notifications</SectionLabel>
       <NotificationsCard />
@@ -127,32 +104,9 @@ export function SettingsView({ settings, mode, onMode, email, onSignOut }: Props
       </p>
 
       <SectionLabel>Account</SectionLabel>
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface-1">
-        <div className="border-b border-border px-4 py-3">
-          <p className="text-[13px] text-ink-muted">Signed in as</p>
-          <p className="mt-0.5 truncate text-[16px] text-ink">{email}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="flex min-h-[52px] w-full items-center gap-2 px-4 text-[16px] font-semibold text-critical"
-        >
-          <LogOut size={18} aria-hidden="true" />
-          Sign out
-        </button>
-      </div>
+      <AccountCard email={email} onSignOut={onSignOut} />
 
-      <footer className="mt-8 text-center">
-        <p className="text-[15px] font-semibold text-ink">
-          SDSB{' '}
-          <a href={releaseUrl} target="_blank" rel="noreferrer" className="text-accent">
-            v{APP_VERSION}
-          </a>
-        </p>
-        <p className="mt-0.5 text-[13px] text-ink-muted tabular-nums">
-          {GIT_SHA} · {buildDate()}
-        </p>
-      </footer>
+      <VersionFooter name="SDSB" />
     </>
   )
 }

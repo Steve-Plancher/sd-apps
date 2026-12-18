@@ -43,6 +43,21 @@ branding/v1/final/     Growth Rings brand pack (tokens JSON is the reference)
 
 Hash routes need no Vercel rewrites and keep the phone's back gesture working.
 
+## Brain and Body (SDBT)
+
+One app, two workspaces. Tapping the top-left logo flips between them. The design is in
+`docs/superpowers/specs/2026-12-17-sdbt-design.md`; stage 1 (switch and empty Body tabs) is built.
+
+- The address decides the side: `#/body/...` is Body, everything else is Brain (`src/lib/workspace.ts`).
+- `src/body/` is Body and loads as its own chunk. It must never import Brain's hooks or `lib/api.ts`,
+  and Brain must never import Body's data.
+- `src/brain-workspace.tsx` holds Brain. Its data stays loaded while Body shows; its views don't.
+- Body's palette is the `[data-workspace='body']` block in `src/index.css`, with the same token names.
+- `src/lib/switch-workspace.ts` runs the flip as a View Transition: instant with reduced motion or
+  in browsers without support.
+- `npm run test:workspace` checks addresses. `npm run test:e2e` drives Chromium against a fake
+  server with made-up data, so it never touches the live database.
+
 ## Security model
 
 - Every table has `user_id default auth.uid()` and row-level security limiting
