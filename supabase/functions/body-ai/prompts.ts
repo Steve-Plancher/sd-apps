@@ -35,13 +35,13 @@ function routineSchema(exerciseIds: string[]) {
 
 export function completionFor(input: AiInput, model: string) {
   const catalog = input.action === 'routine'
-    ? EXERCISE_CATALOG.filter(({ equipment }) => equipment === 'bodyweight' || input.equipment.includes(equipment))
+    ? EXERCISE_CATALOG.filter(({ equipment }) => input.equipment.length ? input.equipment.includes(equipment) : equipment === 'bodyweight')
     : []
   const exerciseIds = new Set(catalog.map(({ id }) => id))
   const schema = input.action === 'meal' ? MEAL_SCHEMA : routineSchema([...exerciseIds])
   const task = input.action === 'meal'
     ? 'List the identifiable foods. For each, give a brief portion, approximate calories in kcal and protein in grams. Use an empty portion or null numbers when you cannot reasonably estimate them. Do not give nutrition or supplement advice.'
-    : 'Draft one conservative workout to repeat across the requested visits. Use only the catalog provided in the system message. Use each exercise once per version. The short version must reuse exercises from the full plan with no more sets or reps. Do not prescribe weights or progression. Catalog: ' + JSON.stringify(catalog)
+    : 'Draft one conservative workout to repeat across the requested visits. Use only the catalog provided in the system message. Use each exercise once per version. The short version must reuse exercises from the full plan with no more sets, reps or warm-up minutes. Do not prescribe weights or progression. Catalog: ' + JSON.stringify(catalog)
 
   const system = [
     'Return a JSON object matching this schema exactly, without prose or code fences.',

@@ -5,10 +5,11 @@ import { ProfileEditor } from '@/body/components/measure/profile-editor'
 import { ParentNote } from '@/body/components/measure/profile-fields'
 import { ReadingLog, TapeLog } from '@/body/components/measure/reading-log'
 import { SleepLog } from '@/body/components/measure/sleep-log'
+import { useToday } from '@/body/components/measure/use-today'
 import { estimateBody } from '@/body/lib/body-fat'
-import { dateLabel, latest, tapeDue } from '@/body/lib/measure'
+import { dateLabel, latest, newestFirst, tapeDue } from '@/body/lib/measure'
 import { tidy } from '@/body/lib/units'
-import { ageOn, dayKey } from '@/body/lib/week'
+import { ageOn } from '@/body/lib/week'
 import { bodyHref, bodyHrefTo } from '@/body/router'
 import { useProfile, useRecords } from '@/body/store'
 import { TAPE_SITES, type Profile, type Reading } from '@/body/types'
@@ -20,6 +21,7 @@ const AREA_LABELS: Record<Area, string> = { sleep: 'Sleep', weight: 'Weight', ta
 
 export function BodyView({ id }: { id?: string }) {
   const profile = useProfile()
+  const today = useToday()
   if (!profile) {
     return (
       <>
@@ -29,7 +31,6 @@ export function BodyView({ id }: { id?: string }) {
     )
   }
 
-  const today = dayKey()
   switch (id) {
     case 'profile':
       return (
@@ -59,13 +60,10 @@ export function BodyView({ id }: { id?: string }) {
 function Overview({ profile, today }: { profile: Profile; today: DayKey }) {
   const readings = useRecords('reading')
   const sleep = useRecords('sleep')
-  const lastSleep = sleep.reduce<(typeof sleep)[number] | undefined>(
-    (last, entry) => !last || entry.date >= last.date ? entry : last, undefined,
-  )
-  const weight = latest(readings, 'weight')
-  const tape = readings.reduce<Reading | undefined>((last, entry) => {
-    return entry.site !== 'weight' && (!last || entry.date >= last.date) ? entry : last
-  }, undefined)
+  const lastSleep = newestFirst(sleep).find(({ date }) => date <= today)
+  const throughToday = readings.filter(({ date }) => date <= today)
+  const weight = latest(throughToday, 'weight')
+  const tape = newestFirst(TAPE_SITES.flatMap((site) => latest(throughToday, site) ?? []))
   const due = tapeDue(readings, profile, today)
 
   return (
@@ -75,11 +73,11 @@ function Overview({ profile, today }: { profile: Profile; today: DayKey }) {
         <QuickCard area="sleep" icon={Moon} date={lastSleep?.date}
           value={lastSleep && <>{lastSleep.hours} h <span className="text-[14px] font-semibold text-ink-muted">· {lastSleep.quality}/5</span></>} />
         <QuickCard area="weight" icon={Scale} date={weight?.date} value={weight && `${weight.value} ${weight.unit}`} />
-        <QuickCard area="tape" icon={Ruler} date={tape?.date} due={due}
-          value={tape && `${TAPE_SITES.filter((site) => latest(readings, site)).length} of ${TAPE_SITES.length} measured`} />
+        <QuickCard area="tape" icon={Ruler} date={tape[0]?.date} due={due}
+          value={tape.length ? `${tape.length} of ${TAPE_SITES.length} measured` : undefined} />
       </div>
       <div className="mt-4" aria-live="polite">
-        {ageOn(profile.birthday, dayKey()) < 18 ? <ParentNote /> : <BodyEstimate readings={readings} profile={profile} />}
+        {ageOn(profile.birthday, today) < 18 ? <ParentNote /> : <BodyEstimate readings={throughToday} profile={profile} today={today} />}
       </div>
     </>
   )
@@ -109,15 +107,15 @@ function QuickCard({ area, icon: Icon, date, value, due }: {
   )
 }
 
-function BodyEstimate({ readings, profile }: { readings: Reading[]; profile: Profile }) {
-  const estimate = estimateBody(readings, profile)
+function BodyEstimate({ readings, profile, today }: { readings: Reading[]; profile: Profile; today: DayKey }) {
+  const estimate = estimateBody(readings, profile, today)
   return (
     <section className={panel}>
       <h2 className="text-[16px] font-bold text-ink">Estimated body fat</h2>
       {estimate ? (
         <>
           <p className="mt-1 text-[30px] leading-tight font-bold tracking-tight text-ink tabular-nums">
-            {tidy(Math.max(0, estimate.low))}–{tidy(estimate.high)}%
+            {tidy(estimate.low)}–{tidy(estimate.high)}%
           </p>
           <p className="mt-1 text-[15px] text-ink-secondary">
             Lean mass estimate · {tidy(estimate.leanMass)} {estimate.unit}

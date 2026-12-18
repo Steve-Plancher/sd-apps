@@ -35,7 +35,10 @@ function readDraft(key: string): Draft {
     const raw = sessionStorage.getItem(key)
     if (raw) {
       const draft = JSON.parse(raw) as Draft
-      if (draft.profile && draft.measurements && Number.isInteger(draft.step) && draft.step >= 0 && draft.step < STEPS.length) return draft
+      if (draft.profile && draft.measurements && Number.isInteger(draft.step) && draft.step >= 0 && draft.step < STEPS.length) {
+        const attempt = draft.attempt && SITES.every((site) => typeof draft.attempt?.ids?.[site] === 'string') ? draft.attempt : undefined
+        return { ...draft, profile: { ...profileDraft(), ...draft.profile }, attempt }
+      }
     }
   } catch {
     // Setup is still usable when session storage is unavailable.
@@ -54,7 +57,7 @@ function stepError(draft: Draft, step: number): string {
   if (step === 3) return missingMeasurement(draft.measurements, ['weight'])
   const sites = STEPS[step].sites
   if (sites) return missingMeasurement(draft.measurements, sites)
-  if (step === STEPS.length - 1 && draft.profile.safetyFlag === null) return 'Answer Yes or No to finish setup.'
+  if (step === STEPS.length - 1 && typeof draft.profile.safetyFlag !== 'boolean') return 'Answer Yes or No to finish setup.'
   return ''
 }
 

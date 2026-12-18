@@ -1,6 +1,7 @@
 import { Bookmark, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Sheet } from '@/body/components/exercise-media'
+import { mealFoods, nutrientValue } from '@/body/lib/nutrition'
 import type { FoodItem, Rec } from '@/body/types'
 import { SectionLabel } from '@/components/layout/app-shell'
 import { actionClass, cardClass, fieldClass, primaryClass } from './styles'
@@ -8,9 +9,11 @@ import { actionClass, cardClass, fieldClass, primaryClass } from './styles'
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
 function FoodSummary({ item }: { item: FoodItem }) {
-  const calories = item.calories == null ? 'Calories missing' : `${number.format(item.calories)} kcal`
-  const protein = item.protein == null ? 'Protein missing' : `${number.format(item.protein)} g protein`
-  const estimated = item.estimated && (item.calories != null || item.protein != null)
+  const kcal = nutrientValue(item.calories, 'calories')
+  const grams = nutrientValue(item.protein, 'protein')
+  const calories = kcal === null ? 'Calories missing' : `${number.format(kcal)} kcal`
+  const protein = grams === null ? 'Protein missing' : `${number.format(grams)} g protein`
+  const estimated = item.estimated && (kcal !== null || grams !== null)
   return (
     <li className="text-[14px] wrap-anywhere text-ink-secondary">
       <span className="font-semibold text-ink">{item.name}</span>
@@ -38,7 +41,7 @@ export function MealList({ meals, onAction }: {
               <li key={meal.id} className="px-4 pt-3 pb-2">
                 <h3 className="text-base font-bold wrap-anywhere text-ink">{meal.name}</h3>
                 <ul className="mt-2 space-y-1.5">
-                  {meal.items.map((item, index) => <FoodSummary key={index} item={item} />)}
+                  {mealFoods(meal.items).map((item, index) => <FoodSummary key={index} item={item} />)}
                 </ul>
                 <div className="mt-1 -ml-2 flex flex-wrap gap-x-1">
                   <button type="button" className={actionClass} onClick={() => onAction('edit', meal)} aria-label={`Edit ${meal.name}`}>
