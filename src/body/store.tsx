@@ -51,6 +51,7 @@ export class BodyStore {
   private versions = new Map<Kind, number>()
   private listeners = new Set<() => void>()
   private watching: Subscription[] = []
+  private start?: ReturnType<typeof setTimeout>
   private savedCursor = 0
   readonly userId: string
   readonly db: BodyDb
@@ -70,7 +71,8 @@ export class BodyStore {
       const [rows, cursor] = await Promise.all([store.db.records.toArray(), store.db.meta.get('cursor')])
       for (const kind of KINDS) store.show(kind, rows.filter((row) => row.kind === kind))
       store.savedCursor = Number(cursor?.value) || 0
-      store.watch()
+      // After the first screen has drawn. The first look at each list catches anything that changed meanwhile.
+      store.start = setTimeout(() => store.watch(), 1000)
     } catch {
       store.error = READ_ERROR
     }
@@ -78,6 +80,7 @@ export class BodyStore {
   }
 
   close() {
+    clearTimeout(this.start)
     for (const subscription of this.watching) subscription.unsubscribe()
     this.db.close()
   }

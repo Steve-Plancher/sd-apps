@@ -27,13 +27,17 @@ export function registerServiceWorker() {
   const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src
   // A waiting version takes over once it hears from a page of its own version.
   const offer = (worker: ServiceWorker | null) => worker?.postMessage({ type: 'PAGE_VERSION', entry })
-  void navigator.serviceWorker.register('/sw.js').then((reg) => {
+  const register = () => void navigator.serviceWorker.register('/sw.js').then((reg) => {
     offer(reg.waiting)
     reg.addEventListener('updatefound', () => {
       const next = reg.installing
       next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(next) })
     })
   }).catch((err) => console.warn('service worker failed', err))
+  // The first time, it downloads a copy of the whole app. Let the app itself load first.
+  const later = () => setTimeout(register, navigator.serviceWorker.controller ? 0 : 3000)
+  if (document.readyState === 'complete') later()
+  else window.addEventListener('load', later, { once: true })
 }
 
 function keyBytes(base64url: string) {

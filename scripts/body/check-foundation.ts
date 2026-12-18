@@ -51,7 +51,7 @@ const secondTab = await BodyStore.open('same-user')
 await firstTab.put('sleep', 'night', { date: '2026-12-18', hours: 7, quality: 4 })
 await secondTab.remove('sleep', 'night')
 check('delete uses the latest copy, even before the other tab has heard of it', (await BodyStore.open('same-user')).all('sleep'), [])
-const heard = async () => { for (let i = 0; i < 50 && firstTab.all('sleep').length; i++) await new Promise((r) => setTimeout(r, 10)); return firstTab.all('sleep') }
+const heard = async () => { for (let i = 0; i < 200 && firstTab.all('sleep').length; i++) await new Promise((r) => setTimeout(r, 10)); return firstTab.all('sleep') }
 check('and the first tab hears about it by itself', await heard(), [])
 const [x, y] = await Promise.all([firstTab.put('sleep', 'n2', { date: '2026-12-17', hours: 5, quality: 2 }), secondTab.put('sleep', 'n3', { date: '2026-12-16', hours: 6, quality: 2 })])
 check('two tabs saving at the same moment both keep their record', [x, y, (await BodyStore.open('same-user')).all('sleep').length], [true, true, 2])
