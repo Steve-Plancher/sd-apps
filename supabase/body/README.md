@@ -3,7 +3,7 @@
 Every step here changes Steve's server, so each needs Steve's approval first.
 
 1. Take a fresh backup of Brain and confirm it restores.
-2. Run `000_server.sql` in `postgres`, then `001_init.sql` in the new `body` database.
+2. Run `000_server.sql` in `postgres`, then `001_init.sql` and `002_ai_leases.sql` in the new `body` database.
    `revoke connect ... from body_authenticator` is not enough on its own: `postgres` still lets everyone
    connect through PUBLIC. Check which roles the stack uses, grant those, then revoke PUBLIC. Test Brain after.
 3. Add a second PostgREST container that signs in as `body_authenticator`, uses database `body`, and has

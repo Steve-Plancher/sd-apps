@@ -10,7 +10,7 @@ import { changeSince, latest, SITE_LABELS } from '@/body/lib/measure'
 import { shapeOffsets, type ModelRings } from '@/body/lib/shape'
 import { activeRoutine, openWorkout } from '@/body/lib/training'
 import { tidy, toCm } from '@/body/lib/units'
-import { dayKey, visitsInWeek, weekStart } from '@/body/lib/week'
+import { ageOn, dayKey, visitsInWeek, weekStart } from '@/body/lib/week'
 import { bodyHref } from '@/body/router'
 import { useProfile, useRecords } from '@/body/store'
 import { MUSCLES, TAPE_SITES, type LengthUnit, type Muscle, type TapeSite } from '@/body/types'
@@ -28,7 +28,7 @@ function savedLayers(): Layer[] {
   }
 }
 
-export function HomeView(_: { id?: string }) {
+export function HomeView(_props: { id?: string }) {
   const profile = useProfile()
   const routines = useRecords('routine')
   const workouts = useRecords('workout')
@@ -43,7 +43,7 @@ export function HomeView(_: { id?: string }) {
   const model = profile?.bodyModel ?? 'male'
   const lengthUnit = profile?.lengthUnit ?? 'in'
   const estimate = useMemo(
-    () => (profile && profile.age >= 18 ? estimateBody(readings, profile) : null), [readings, profile])
+    () => (profile && ageOn(profile.birthday, dayKey()) >= 18 ? estimateBody(readings, profile) : null), [readings, profile])
   const changes = useMemo(
     () => TAPE_SITES.map((site) => ({ site, change: changeSince(readings, site, lengthUnit) })).filter(
       (c): c is { site: TapeSite; change: number } => c.change !== null),
@@ -204,7 +204,7 @@ function MuscleExercises({ muscle }: { muscle: Muscle }) {
                 className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
                 <span className="flex-1">
                   <span className="block text-[16px] font-semibold text-ink">{e.name}</span>
-                  <span className="block text-[13px] text-ink-muted capitalize">
+                  <span className="block text-[13px] text-ink-muted first-letter:uppercase">
                     {e.equipment}{e.firstChoice ? ' · Good first choice' : ''}
                   </span>
                 </span>

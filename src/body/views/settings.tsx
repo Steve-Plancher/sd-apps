@@ -1,15 +1,44 @@
+import { BadgeCheck, Sparkles, UserRound } from 'lucide-react'
+import { Reminders, Sharing } from '@/body/components/settings/connected'
+import { card, LinkRow } from '@/body/components/settings/ui'
+import { YourData } from '@/body/components/settings/your-data'
+import { bodyHrefTo } from '@/body/router'
+import { useProfile } from '@/body/store'
+import type { SyncState } from '@/body/sync'
+import { CreditsView } from '@/body/views/credits'
+import { PlanView } from '@/body/views/plan'
 import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
 import { AccountCard, AppearancePicker, VersionFooter } from '@/components/settings/shared'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { supabase } from '@/lib/supabase'
 
-type Props = { email: string; mode: ThemeMode; onMode: (m: ThemeMode) => void }
+type Props = { id?: string; userId: string; email: string; mode: ThemeMode; onMode: (m: ThemeMode) => void; sync: SyncState }
 
-/** Body's own settings. Units, reminders and credits join as their stages are built. */
-export function BodySettingsView({ email, mode, onMode }: Props) {
+export function BodySettingsView({ id, userId, email, mode, onMode, sync }: Props) {
+  const profile = useProfile()
+  if (id === 'credits') return <CreditsView />
+  if (id === 'plan') return <PlanView />
   return (
     <>
       <PageTitle title="Body settings" />
+
+      <SectionLabel>You</SectionLabel>
+      <div className={`${card} divide-y divide-border`}>
+        {profile && <LinkRow href={bodyHrefTo('body', 'profile')} icon={<UserRound size={20} />}>Goal, weekly visits and units</LinkRow>}
+        <LinkRow href={bodyHrefTo('settings', 'plan')} icon={<Sparkles size={20} />}>Build a workout</LinkRow>
+      </div>
+
+      {sync !== 'off' && (
+        <>
+          <SectionLabel>Reminders</SectionLabel>
+          <Reminders />
+          <SectionLabel>Sharing</SectionLabel>
+          <Sharing userId={userId} />
+        </>
+      )}
+
+      <SectionLabel>Your data</SectionLabel>
+      <YourData sync={sync} />
 
       <SectionLabel>Appearance</SectionLabel>
       <AppearancePicker mode={mode} onMode={onMode} />
@@ -17,6 +46,10 @@ export function BodySettingsView({ email, mode, onMode }: Props) {
       <SectionLabel>Account</SectionLabel>
       <AccountCard email={email} onSignOut={() => void supabase.auth.signOut()} />
 
+      <SectionLabel>About</SectionLabel>
+      <div className={card}>
+        <LinkRow href={bodyHrefTo('settings', 'credits')} icon={<BadgeCheck size={20} />}>Credits</LinkRow>
+      </div>
       <VersionFooter name="SDBT" />
     </>
   )

@@ -1,11 +1,16 @@
+import { useEffect, useState } from 'react'
 import { ChartColumn, Dumbbell, PersonStanding, Ruler, Utensils } from 'lucide-react'
+import { ErrorBoundary } from '@/body/components/error-boundary'
+import { getToken } from '@/body/cloud'
 import { bodyHref, useBodyRoute } from '@/body/router'
-import { BodyStoreProvider, useStoreError } from '@/body/store'
+import { BodyStoreProvider, useProfile, useStore, useStoreError } from '@/body/store'
+import { bodyApiUrl, startSync, type SyncState } from '@/body/sync'
 import { BodyView } from '@/body/views/body'
 import { HomeView } from '@/body/views/home'
 import { NutritionView } from '@/body/views/nutrition'
 import { ProgressView } from '@/body/views/progress'
 import { BodySettingsView } from '@/body/views/settings'
+import { SetupView } from '@/body/views/setup'
 import { TrainingView } from '@/body/views/training'
 import { SdbtWordmark } from '@/components/brand/logo'
 import { AppShell, type ShellTab } from '@/components/layout/app-shell'
@@ -34,14 +39,20 @@ type Props = { userId: string; email: string; mode: ThemeMode; onMode: (m: Theme
 export default function BodyWorkspace({ userId, ...props }: Props) {
   return (
     <BodyStoreProvider userId={userId}>
-      <Shell {...props} />
+      <Shell userId={userId} {...props} />
     </BodyStoreProvider>
   )
 }
 
-function Shell({ email, mode, onMode }: Omit<Props, 'userId'>) {
+function Shell({ userId, email, mode, onMode }: Props) {
   const { tab, id } = useBodyRoute()
   const saveError = useStoreError()
+  const profile = useProfile()
+  const store = useStore()
+  const [sync, setSync] = useState<SyncState>(bodyApiUrl ? 'syncing' : 'off')
+  useEffect(() => (bodyApiUrl ? startSync(store, bodyApiUrl, getToken, setSync) : undefined), [store])
+  // On a new device the profile may be on its way, so don't ask for setup again yet.
+  const arriving = !profile && sync === 'syncing' && store.cursor === 0
   const View = tab === 'settings' ? null : VIEWS[tab]
 
   return (
@@ -58,7 +69,17 @@ function Shell({ email, mode, onMode }: Omit<Props, 'userId'>) {
           {saveError}
         </p>
       )}
-      {View ? <View id={id} /> : <BodySettingsView email={email} mode={mode} onMode={onMode} />}
+      {!View ? (
+        <BodySettingsView id={id} userId={userId} email={email} mode={mode} onMode={onMode} sync={sync} />
+      ) : profile ? (
+        <ErrorBoundary key={`${tab}/${id ?? ''}`}>
+          <View id={id} />
+        </ErrorBoundary>
+      ) : arriving ? (
+        <p role="status" className="py-20 text-center text-[16px] text-ink-secondary">Getting your data…</p>
+      ) : (
+        <SetupView userId={userId} />
+      )}
     </AppShell>
   )
 }

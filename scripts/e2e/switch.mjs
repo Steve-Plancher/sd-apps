@@ -1,60 +1,11 @@
 // Run with: npm run test:e2e   (add SHOTS=<folder> to save screenshots)
-// Drives the built app in Chromium against the fake server.
-import { spawn } from 'node:child_process'
-import { chromium } from 'playwright-core'
-import { SESSION, startFakeServer } from './fake-server.mjs'
+// The logo switch, and Brain staying as it was.
+import { api, check, CREAM, fail, finish, GREENISH, heading, open, shot } from './harness.mjs'
 
-const API = 54399
-const APP = 4199
-const BASE = `http://127.0.0.1:${APP}/`
-const OUT = 'node_modules/.tmp/e2e-dist'
-const env = { ...process.env, VITE_SUPABASE_URL: `http://127.0.0.1:${API}`, VITE_SUPABASE_PUBLISHABLE_KEY: 'fake' }
-const run = (args) =>
-  new Promise((ok, no) =>
-    spawn('npx', args, { env, stdio: ['ignore', 'ignore', 'inherit'] }).on('exit', (c) => (c ? no(new Error(args.join(' '))) : ok())))
-
-let failed = 0
-const check = (name, got, want = true) => {
-  const ok = JSON.stringify(got) === JSON.stringify(want)
-  if (!ok) failed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `\n      got ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`)
-}
-
-await run(['vite', 'build', '--outDir', OUT, '--emptyOutDir', '--logLevel', 'error'])
-const api = await startFakeServer(API)
-const { preview } = await import('vite')
-const web = await preview({ build: { outDir: OUT }, preview: { port: APP, strictPort: true, host: '127.0.0.1' }, logLevel: 'error' })
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium' })
-
-const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } }
-const CREAM = 'rgb(251, 241, 230)'
-const GREENISH = 'rgb(247, 249, 246)'
-
-/** A fresh signed-in (by default) page; every request outside this machine is refused and reported. */
-async function open(hash = '', { size = 'phone', signedIn = true, theme, ...options } = {}) {
-  const context = await browser.newContext({ viewport: SIZES[size], hasTouch: size === 'phone', colorScheme: 'light', ...options })
-  const page = await context.newPage()
-  page.problems = []
-  page.on('pageerror', (e) => page.problems.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && page.problems.push(m.text()))
-  await context.route((u) => u.hostname !== '127.0.0.1', (r) => {
-    page.problems.push(`outside request: ${r.request().url()}`)
-    return r.abort()
-  })
-  await context.addInitScript(([session, mode]) => {
-    if (session) localStorage.setItem('sb-127-auth-token', JSON.stringify(session))
-    if (mode) localStorage.setItem('sdsb-theme', mode)
-  }, [signedIn ? SESSION : null, theme ?? null])
-  api.requests.length = 0
-  await page.goto(BASE + hash)
-  return page
-}
 const toBody = (p) => p.getByRole('button', { name: 'Switch to Body' })
 const toBrain = (p) => p.getByRole('button', { name: 'Switch to Brain' })
 const background = (p) => p.evaluate(() => getComputedStyle(document.body).backgroundColor)
 const settled = (p) => p.waitForFunction(() => !document.documentElement.dataset.flip)
-const heading = (p, name) => p.getByRole('heading', { level: 1, name, exact: true })
-const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${name}.png` })
 
 try {
   for (const size of ['phone', 'desktop']) {
@@ -217,12 +168,6 @@ try {
   }
   await p.context().close()
 } catch (err) {
-  failed++
-  console.error('FAIL ', err.message)
-} finally {
-  await browser.close()
-  await web.close()
-  api.close()
+  fail(err.message)
 }
-console.log(failed ? `\n${failed} FAILED` : '\nAll switch checks passed')
-process.exit(failed ? 1 : 0)
+await finish('switch')

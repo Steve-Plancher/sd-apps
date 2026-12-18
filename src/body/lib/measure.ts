@@ -1,7 +1,7 @@
-import { convertLength, convertWeight, toCm, toKg } from '@/body/lib/units'
-import { dayKey } from '@/body/lib/week'
+import { convertLength, convertWeight, tidy, toCm, toKg } from '@/body/lib/units'
+import { ageOn, dayKey } from '@/body/lib/week'
 import { TAPE_SITES, type Profile, type Reading, type TapeSite } from '@/body/types'
-import type { DayKey } from '@/lib/dates'
+import { fromKey, type DayKey } from '@/lib/dates'
 
 type Site = Reading['site']
 type Unit = Reading['unit']
@@ -27,6 +27,13 @@ export function first<T extends Reading>(readings: readonly T[], site: Site): T 
   return result
 }
 
+const dates = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+export const dateLabel = (day: DayKey) => dates.format(fromKey(day))
+
+export function newestFirst<T extends { date: DayKey }>(entries: readonly T[]): T[] {
+  return [...entries].reverse().sort((a, b) => b.date.localeCompare(a.date))
+}
+
 export function readingIn(entry: Reading, unit: Unit): number | null {
   if (entry.site === 'weight') {
     if ((entry.unit === 'lb' || entry.unit === 'kg') && (unit === 'lb' || unit === 'kg')) {
@@ -43,10 +50,9 @@ export function series(readings: readonly Reading[], site: Site, unit: Unit): { 
   for (const entry of readings) {
     if (entry.site === site) days.set(entry.date, entry)
   }
-  return [...days.keys()].sort().flatMap((date) => {
-    const entry = days.get(date)!
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date)).flatMap((entry) => {
     const value = readingIn(entry, unit)
-    return value === null || !Number.isFinite(value) ? [] : [{ date, value }]
+    return value === null || !Number.isFinite(value) ? [] : [{ date: entry.date, value }]
   })
 }
 
@@ -123,3 +129,67 @@ export const HOW_TO: Record<TapeSite, (model: Profile['bodyModel']) => string[]>
   thigh: () => ['Stand with your weight even. Wrap the tape around the top of your thigh, just below your buttock.', snug, breathe],
   calf: () => ['Wrap the tape around the widest part of your calf with your foot flat.', snug, breathe],
 }
+
+type ProfileAnswer = Omit<Profile, 'completedAt'>
+export type ProfileDraft = Omit<ProfileAnswer, 'heightCm' | 'bodyModel' | 'safetyFlag'> & {
+  cm: string
+  feet: string
+  inches: string
+  bodyModel: Profile['bodyModel'] | ''
+  safetyFlag: boolean | null
+}
+
+export function profileDraft(profile?: Profile): ProfileDraft {
+  const height = profile ? Math.round(convertLength(profile.heightCm, 'cm', 'in')) : 0
+  return {
+    goal: profile?.goal ?? 'habit',
+    goalNote: profile?.goalNote ?? '',
+    weeklyTarget: profile?.weeklyTarget ?? 3,
+    likelyDays: profile?.likelyDays ?? [1, 3, 6],
+    likelyTime: profile?.likelyTime ?? '10:00',
+    birthday: profile?.birthday ?? '',
+    gender: profile?.gender ?? '',
+    bodyModel: profile?.bodyModel ?? '',
+    cm: profile ? tidy(profile.heightCm) : '',
+    feet: profile ? String(Math.floor(height / 12)) : '',
+    inches: profile ? String(height % 12) : '',
+    lengthUnit: profile?.lengthUnit ?? 'in',
+    weightUnit: profile?.weightUnit ?? 'lb',
+    safetyFlag: profile?.safetyFlag ?? null,
+  }
+}
+
+export function scheduleError({ weeklyTarget, likelyDays, likelyTime }: ProfileDraft): string {
+  if (!Number.isInteger(weeklyTarget) || weeklyTarget < 1 || weeklyTarget > 6) return 'Choose 1 to 6 visits per week.'
+  if (!likelyDays.length) return 'Choose at least one likely gym day.'
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(likelyTime)) return 'Choose a likely gym time.'
+  return ''
+}
+
+export function personalError(draft: ProfileDraft, today = dayKey()): string {
+  if (!draft.gender) return 'Choose your gender.'
+  if (!draft.bodyModel) return 'Choose a 3D body.'
+  const age = ageOn(draft.birthday, today)
+  if (!(age >= 1 && age <= 120)) return 'Enter your birthday.'
+  const height = heightInCm(draft.lengthUnit, draft.cm, draft.feet, draft.inches)
+  if (!(height >= 90 && height <= 250)) return draft.lengthUnit === 'in' ? 'Choose your height in feet and inches.' : 'Enter your height in cm, such as 178.'
+  return ''
+}
+
+export function profileAnswers(draft: ProfileDraft): ProfileAnswer {
+  return {
+    goal: draft.goal,
+    goalNote: draft.goalNote.trim(),
+    weeklyTarget: draft.weeklyTarget,
+    likelyDays: draft.likelyDays,
+    likelyTime: draft.likelyTime,
+    birthday: draft.birthday,
+    gender: draft.gender.trim(),
+    bodyModel: draft.bodyModel as Profile['bodyModel'],
+    heightCm: heightInCm(draft.lengthUnit, draft.cm, draft.feet, draft.inches),
+    lengthUnit: draft.lengthUnit,
+    weightUnit: draft.weightUnit,
+    safetyFlag: draft.safetyFlag === true,
+  }
+}
+
