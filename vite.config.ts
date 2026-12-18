@@ -28,7 +28,7 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      // src/lib/push.ts registers it, and public/manifest.webmanifest stays as it is.
+      // src/lib/push.ts registers it, and index.html picks one of the manifests in public/.
       injectRegister: false,
       manifest: false,
       injectManifest: {

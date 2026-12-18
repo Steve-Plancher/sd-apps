@@ -1,11 +1,11 @@
-import { Suspense, useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
+import { Suspense, useCallback, useLayoutEffect, useMemo, useSyncExternalStore, type CSSProperties } from 'react'
 import type { StageHandle } from '@/body/components/home/body-stage'
 import { LazyStage } from '@/body/components/home/lazy-stage'
 import type { Focus, Look, SceneState } from '@/body/components/home/scene'
 import ringData from '@/body/data/rings.json'
 import { modelHeightScale, shapeOffsets, tapeForShape, type Offsets } from '@/body/lib/shape'
 import { StageDim } from '@/components/layout/stage-shell'
-import { BOXES, useCurrentRoom, useWide } from '@/lib/room'
+import { BOXES, useCurrentRoom, useWide, type Box, type Room } from '@/lib/room'
 import { useLocalDay, useProfile, useRecords } from '@/body/store'
 import { TAPE_SITES, type Muscle } from '@/body/types'
 
@@ -64,6 +64,25 @@ export const stage = {
 
 const ignore = () => {}
 
+const isLight = () => document.documentElement.dataset.theme === 'light'
+const subscribeLight = (listener: () => void) => {
+  const watch = new MutationObserver(listener)
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => watch.disconnect()
+}
+const useLight = () => useSyncExternalStore(subscribeLight, isLight)
+
+/** In light, the dark window the body stands in, ending just above each kind of title, and where it fits in there. */
+const under = (height: string) => ({ top: 'calc(env(safe-area-inset-top) + 4.1rem)', left: '0.75rem', right: '0.75rem', height })
+const WINDOW: Record<Room | 'wide', { place: CSSProperties; fit: Partial<Box> }> = {
+  home: { place: under('calc(55dvh - 4.1rem)'), fit: { top: 0.1, bottom: 0.535 } },
+  tall: { place: under('calc(39dvh - 0.1rem)'), fit: { top: 0.1, bottom: 0.445 } },
+  window: { place: under('calc(26dvh - 0.1rem)'), fit: { top: 0.1, bottom: 0.32 } },
+  workout: { place: under('clamp(0.25rem, calc(100dvh - 45.75rem), 21.5dvh)'), fit: { top: 0.1, bottom: 0.205 } },
+  behind: { place: {}, fit: {} },
+  wide: { place: { top: '5rem', left: '1rem', width: 'calc(45% - 1rem)', height: 'calc(100dvh - 6rem)' }, fit: { left: 0.02, right: 0.45, top: 0.11, bottom: 0.95 } },
+}
+
 export function Stage() {
   const current = useSyncExternalStore(subscribe, () => cue)
   const space = useCurrentRoom()
@@ -82,8 +101,9 @@ export function Stage() {
     rings: current.rings ?? [], offsets: current.offsets ?? own, heightScale: modelHeightScale(height, ringData[model]),
   }), [current, own, height, model])
 
+  const light = useLight()
   const { focus = 'body', side } = current
-  const look = useMemo<Look>(() => ({ focus, side, box: BOXES[wide ? 'wide' : space] }), [focus, side, space, wide])
+  const look = useMemo<Look>(() => ({ focus, side, box: light ? { ...BOXES[wide ? 'wide' : space], ...WINDOW[wide ? 'wide' : space].fit } : BOXES[wide ? 'wide' : space] }), [focus, side, space, wide, light])
 
   const fail = useCallback(() => { failedModel = model; changed() }, [model])
   const ready = useCallback((handle: StageHandle | null) => { scene = handle }, [])
@@ -98,8 +118,10 @@ export function Stage() {
             onPick={current.onPick ?? ignore} onFail={fail} onReady={ready} />
         </Suspense>
       )}
-      <div className="stage-glow pointer-events-none absolute inset-0" />
-      <StageDim />
+      {!light && <div className="stage-glow pointer-events-none absolute inset-0" />}
+      {light && (space === 'behind' && !wide ? <div className="pointer-events-none absolute inset-0 bg-surface-0" />
+        : <div aria-hidden="true" className="pointer-events-none absolute rounded-[30px] shadow-[0_0_0_200vmax_var(--surface-0)] transition-[height] duration-300 motion-reduce:transition-none" style={WINDOW[wide ? 'wide' : space].place} />)}
+      <StageDim solid={light} />
     </div>
   )
 }

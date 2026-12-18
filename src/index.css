@@ -187,8 +187,8 @@
 }
 
 /* ---------------------------------------------------------------------------
-   SDBT tokens: the Body workspace. Dark whatever the theme setting says, so
-   the 3D body is the brightest thing on screen. Cool graphite with one ember
+   SDBT tokens: the Body workspace. Dark first: the 3D body should be the
+   brightest thing on screen. Cool graphite with one ember
    orange: the opposite of the body's blue, so each makes the other glow.
    --accent-soft is for marks only, not small text.
 --------------------------------------------------------------------------- */
@@ -241,12 +241,12 @@
   --shadow: rgb(0 0 0 / 0.85);
 }
 
-/* Light panels, when Body follows a light Appearance (src/body/look.ts). Only the panels
-   change: the 3D body and the words beside it stay on the dark stage. */
-:root[data-workspace='body'][data-panels='light'] :is(.glass, .glass-thick) {
+/* Body in light. The 3D body is made of light, so it keeps a dark window to stand in
+   (stage.tsx) and --holo-back stays dark; everything around it is light. */
+:root[data-workspace='body'][data-theme='light'] {
   color-scheme: light;
-  color: var(--text-primary);
 
+  --surface-0: #f5f6f9;
   --surface-1: #ffffff;
   --surface-2: rgb(24 36 60 / 0.07);
   --border: rgb(24 36 60 / 0.13);
@@ -273,7 +273,11 @@
   --thick-bottom: rgb(240 243 248 / 0.97);
   --glass-shine: rgb(255 255 255 / 0.9);
   --glass-edge: rgb(24 36 60 / 0.08);
+  --glow: transparent;
   --track: rgb(24 36 60 / 0.16);
+  --stack-far: rgb(222 227 236 / 0.7);
+  --stack-near: rgb(236 240 246 / 0.97);
+  --shadow: rgb(24 36 60 / 0.26);
 }
 
 @theme inline {

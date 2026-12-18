@@ -43,12 +43,14 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'SDSB', body: event.data ? event.data.text() : '' }
   }
+  // A gym reminder carries the gym app's logo.
+  const icon = data.url?.includes('#/body') ? '/brand/sdbt-light-192.png' : '/brand/icon-192.png'
   event.waitUntil(
     self.registration.showNotification(data.title || 'SDSB', {
       body: data.body || '',
       tag: data.tag,
-      icon: '/brand/icon-192.png',
-      badge: '/brand/icon-192.png',
+      icon,
+      badge: icon,
       data: { url: data.url || '/#/today' },
     }),
   )

@@ -1,0 +1,8 @@
+import { spawn } from 'node:child_process'; import { IPHONE, launch } from './shared.mjs'
+const o = process.argv[2]; const s = spawn('node', ['scripts/compare/server.mjs', 'L', 'node_modules/.tmp/refresh', '4127'], { stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((r) => s.stdout.once('data', r))
+const b = await launch()
+for (const [k, opt] of [['p', IPHONE], ['w', { viewport: { width: 900, height: 874 } }]]) { const c = await b.newContext({ ...opt, colorScheme: 'dark', serviceWorkers: 'block' }); await c.addInitScript(() => localStorage.setItem('sdbt-theme', 'light')); const p = await c.newPage(); p.on('pageerror', (e) => console.log(e.message))
+  await p.goto('http://localhost:4127/#/body/home'); await p.locator('canvas[data-ready=true]').waitFor({ timeout: 60000 }); await p.waitForTimeout(6000); await p.screenshot({ path: `${o}/${k}1.png` })
+  for (const [n, h] of k === 'p' ? [[2, 'training'], [3, 'progress'], [4, 'progress/strength'], [5, 'settings']] : [[2, 'progress']]) { await p.evaluate((x) => { location.hash = `#/body/${x}` }, h); await p.waitForTimeout(4500); await p.screenshot({ path: `${o}/${k}${n}.png` }) }
+  if (k === 'p') { await p.evaluate(() => { location.hash = '#/body/progress' }); await p.waitForTimeout(1500); await p.evaluate(() => scrollTo(0, 110)); await p.waitForTimeout(600); await p.screenshot({ path: `${o}/p6.png` }); await p.evaluate(() => { location.hash = '#/body/training' }); await p.waitForTimeout(800); await p.getByRole('button', { name: 'Start workout' }).click(); await p.getByRole('button', { name: 'Done', exact: true }).click(); await p.waitForTimeout(4000); await p.screenshot({ path: `${o}/p7.png` }) } }
+await b.close(); s.kill()

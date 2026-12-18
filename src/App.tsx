@@ -16,10 +16,11 @@ export default function App() {
   const look: Workspace = session === null ? 'brain' : workspace
 
   useLayoutEffect(() => applyWorkspace(look), [look])
+  const theme = useTheme(look)
 
   if (session === undefined) return <Loading workspace={workspace} />
   return session ? (
-    <SignedIn key={session.user.id} userId={session.user.id} email={session.user.email ?? ''} workspace={workspace} />
+    <SignedIn key={session.user.id} userId={session.user.id} email={session.user.email ?? ''} workspace={workspace} theme={theme} />
   ) : (
     <SignIn />
   )
@@ -34,8 +35,9 @@ function Loading({ workspace }: { workspace: Workspace }) {
   )
 }
 
-function SignedIn({ userId, email, workspace }: { userId: string; email: string; workspace: Workspace }) {
-  const { mode, setMode } = useTheme()
+function SignedIn({ userId, email, workspace, theme: { mode, setMode } }: {
+  userId: string; email: string; workspace: Workspace; theme: ReturnType<typeof useTheme>
+}) {
   // Brain's data isn't requested until Brain has been opened.
   const [brainOpened, setBrainOpened] = useState(workspace === 'brain')
   if (workspace === 'brain' && !brainOpened) setBrainOpened(true)

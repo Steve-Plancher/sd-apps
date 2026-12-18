@@ -13,7 +13,6 @@ import { ProgressView } from '@/body/views/progress'
 import { BodySettingsView } from '@/body/views/settings'
 import { SetupView } from '@/body/views/setup'
 import { TrainingView } from '@/body/views/training'
-import { usePanels } from '@/body/look'
 import { BodyShell } from '@/body/shell'
 import type { ShellTab } from '@/components/layout/stage-shell'
 import type { ThemeMode } from '@/hooks/use-theme'
@@ -66,7 +65,6 @@ function Shell({ userId, email, mode, onMode }: Props) {
   }
   const slide = seen.tab === tab ? seen.slide : 0
   useTabPop(tab)
-  usePanels(mode)
   const View = tab === 'settings' ? null : VIEWS[tab]
 
   return (
