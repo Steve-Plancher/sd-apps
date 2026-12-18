@@ -60,7 +60,8 @@ export const EMAILS = {
   },
 }
 
-const out = new URL('./templates/', import.meta.url)
+// Served with the app, where the sign-in server fetches them.
+const out = new URL('../../public/email/', import.meta.url)
 mkdirSync(out, { recursive: true })
 for (const [name, { html }] of Object.entries(EMAILS)) writeFileSync(new URL(`${name}.html`, out), html)
 writeFileSync(new URL('subjects.json', out), `${JSON.stringify(Object.fromEntries(Object.entries(EMAILS).map(([k, v]) => [k, v.subject])), null, 2)}\n`)
