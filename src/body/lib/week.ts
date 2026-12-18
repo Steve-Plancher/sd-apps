@@ -24,3 +24,9 @@ export function weekStart(day: DayKey): DayKey {
 /** Finished workouts in the week starting on `monday`. Short ones count the same. */
 export const visitsInWeek = (workouts: Rec<'workout'>[], monday: DayKey) =>
   workouts.filter((w) => w.finishedAt && weekStart(w.date) === monday)
+
+/** Full years since a birthday. NaN when the date is missing or not real. */
+export function ageOn(birthday: DayKey, today: DayKey): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday ?? '') || key(parse(birthday)) !== birthday) return NaN
+  return Number(today.slice(0, 4)) - Number(birthday.slice(0, 4)) - (today.slice(5) < birthday.slice(5) ? 1 : 0)
+}

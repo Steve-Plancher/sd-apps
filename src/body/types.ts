@@ -15,7 +15,7 @@ export type Profile = {
   likelyDays: number[]
   /** 'HH:MM' */
   likelyTime: string
-  age: number
+  birthday: DayKey
   gender: string
   /** Picks the 3D body, the waist instructions and the body-fat formula. */
   bodyModel: 'male' | 'female'

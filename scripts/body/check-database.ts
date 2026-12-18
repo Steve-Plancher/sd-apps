@@ -8,7 +8,7 @@ const B = '00000000-0000-4000-8000-00000000000b'
 const C = '00000000-0000-4000-8000-00000000000c'
 const db = new PGlite()
 await db.exec('create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;')
-await db.exec(readFileSync('supabase/body/001_init.sql', 'utf8'))
+for (const file of ['001_init', '002_ai_leases']) await db.exec(readFileSync(`supabase/body/${file}.sql`, 'utf8'))
 
 type Row = Record<string, unknown>
 /** Run as one signed-in person, the way PostgREST does. Returns rows, or the error text. */
@@ -74,3 +74,9 @@ check('either person can stop it for both', [await shared(B, A), await shared(A,
 check('the app can’t erase accounts', refused(await as(A, `select erase_user('${B}')`)))
 await db.query('select erase_user($1)', [A])
 check('erasing an account leaves nothing', (await db.query<Row>(`select count(*)::int as n from records where user_id = '${A}'`)).rows[0].n, 0)
+
+const claim = async (lease: string) => (await db.query<Row>(`select claim_body_ai_lease('${B}', '${lease}') as ok`)).rows[0].ok
+check('AI: one request at a time per person', [await claim(A), await claim(C)], [true, false])
+await db.query(`select release_body_ai_lease('${B}', '${A}')`)
+check('AI: free again after it finishes', await claim(C), true)
+check('AI: people can’t touch the lock', refused(await as(A, `select claim_body_ai_lease('${A}', '${A}')`)))

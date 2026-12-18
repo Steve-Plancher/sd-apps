@@ -1,3 +1,4 @@
+import { ageOn, dayKey } from '@/body/lib/week'
 import { latest, positive, readingIn } from '@/body/lib/measure'
 import { convertLength } from '@/body/lib/units'
 import type { Profile, Reading, WeightUnit } from '@/body/types'
@@ -14,7 +15,7 @@ type Estimate = {
 }
 
 export function estimateBody(readings: readonly Reading[], profile: Profile): Estimate | null {
-  if (!Number.isFinite(profile.age) || profile.age < 18 || !positive(profile.heightCm)) return null
+  if (!Number.isFinite(ageOn(profile.birthday, dayKey())) || ageOn(profile.birthday, dayKey()) < 18 || !positive(profile.heightCm)) return null
   const female = profile.bodyModel === 'female'
   if (!female && profile.bodyModel !== 'male') return null
 
@@ -47,6 +48,6 @@ export function estimateBody(readings: readonly Reading[], profile: Profile): Es
     leanMass: weight * (1 - fatPercent / 100),
     weight,
     unit,
-    asOf: [neck.date, waist.date, scale.date, ...(hips ? [hips.date] : [])].sort().at(-1)!,
+    asOf: [neck, waist, scale, hips].reduce((date, entry) => entry && entry.date > date ? entry.date : date, scale.date),
   }
 }
