@@ -67,7 +67,7 @@ const FEATURES = [
   ['Settings', 'Sign out', '#/body/settings', async (p) => { await b(p, 'Sign out').click(); await p.getByRole('button', { name: /sign in/i }).first().waitFor() }],
   ['Setup', 'Required answers, safety check, skip tape, kept if closed', 'empty', async (p) => {
     const next = () => b(p, 'Continue').click()
-    if (await p.getByRole('heading', { name: 'Set up Body' }).count()) { // The version before the easy setup.
+    if (await p.getByRole('heading', { level: 1, name: /Set up Body|set up SDBT/ }).innerText() === 'Set up Body') { // The version before the easy setup.
       await next(); await next(); await next(); await see(p, 'Choose your gender.'); await b(p, 'Male').click(); await p.getByLabel('Birthday').fill('1991-06-01'); await p.getByLabel('Height: feet').selectOption('6'); await next(); await p.getByLabel('Weight (lb)', { exact: true }).fill('230'); await p.reload(); must(await p.getByLabel('Weight (lb)', { exact: true }).inputValue() === '230', 'draft'); await next(); await p.getByRole('button', { name: /^Skip until/ }).click(); await p.getByLabel('Your answer').selectOption('yes'); await see(p, 'Please check with your doctor'); await b(p, 'Finish setup').click()
     } else {
       await b(p, 'Start').click(); await p.getByRole('button', { name: /^Lose body fat/ }).click(); await b(p, 'Male').click(); await head(p, 'When were you born?'); await next(); await see(p, 'Enter your birthday.'); await p.getByLabel('Birthday').fill('1991-06-01'); await next(); await next(); await p.getByLabel('Weight (lb)', { exact: true }).fill('230'); await p.reload(); must(await p.getByLabel('Weight (lb)', { exact: true }).inputValue() === '230', 'draft'); await next(); await next(); await b(p, 'Yes, something applies').click(); await see(p, 'Please check with your doctor'); await next(); await p.getByRole('button', { name: /^Remind me on/ }).click()
@@ -75,7 +75,7 @@ const FEATURES = [
     await see(p, 'visits this week'); await p.reload(); await see(p, 'visits this week') }],
   ['Setup', 'Under 18: parent note, no body-fat numbers', 'empty', async (p) => {
     const next = () => b(p, 'Continue').click()
-    if (await p.getByRole('heading', { name: 'Set up Body' }).count()) { await next(); await next(); await b(p, 'Female').click() }
+    if (await p.getByRole('heading', { level: 1, name: /Set up Body|set up SDBT/ }).innerText() === 'Set up Body') { await next(); await next(); await b(p, 'Female').click() }
     else { await b(p, 'Start').click(); await p.getByRole('button', { name: /^Build muscle/ }).click(); await b(p, 'Female').click() }
     await p.getByLabel('Birthday').fill('2012-06-01'); await see(p, 'Please use Body with a parent or doctor.') }],
 ]
