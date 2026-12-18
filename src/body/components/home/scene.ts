@@ -1,0 +1,315 @@
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import ringData from '@/body/data/rings.json'
+import { offsetField, type ModelRings, type Offsets } from '@/body/lib/shape'
+import { MUSCLES, type Muscle, type TapeSite } from '@/body/types'
+
+export const RINGS = ringData as Record<'male' | 'female', ModelRings>
+
+export type SceneState = {
+  /** 0-1 per muscle: 1 for main movers, less for helpers. */
+  highlight: Partial<Record<Muscle, number>>
+  /** 0-1, or null with the layer off. */
+  fat: number | null
+  lean: boolean
+  rings: { site: TapeSite; trend: 'up' | 'down' | 'same' }[]
+  offsets: Offsets
+}
+
+const VERTEX = /* glsl */ `
+varying vec3 vN, vV, vW;
+void main() {
+  vec4 m = modelViewMatrix * vec4(position, 1.0);
+  vN = normalize(normalMatrix * normal);
+  vV = normalize(-m.xyz);
+  vW = position;
+  gl_Position = projectionMatrix * m;
+}`
+
+/** Fibrous muscle: dim blue at rest, red as uLevel rises, with a glowing rim. */
+const MUSCLE = /* glsl */ `
+uniform float uLevel, uLean;
+uniform vec3 uHot, uGlow;
+varying vec3 vN, vV, vW;
+float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void main() {
+  vec3 N = normalize(vN);
+  float rim = pow(1.0 - abs(dot(N, normalize(vV))), 2.4);
+  float light = 0.35 + 0.65 * max(dot(N, normalize(vec3(0.4, 0.7, 0.7))), 0.0);
+  float fiber = smoothstep(0.4, 0.85, noise(vec3(vW.x * 380.0, vW.y * 7.0, vW.z * 380.0)));
+  float level = uLevel;
+  // The lean layer brightens resting muscle in blue, so red keeps meaning "today".
+  vec3 rest = vec3(0.05, 0.055, 0.085) + uLean * uGlow * vec3(0.30, 0.22, 0.26);
+  vec3 c = mix(rest, uHot * (0.35 + 0.65 * level), smoothstep(0.0, 0.25, level)) * light;
+  c += fiber * mix(uGlow * 0.10, uHot * 0.55 + 0.06, level) * 0.6;
+  c += rim * mix(uGlow * 0.55, vec3(0.45, 0.5, 0.6), level) * 0.85;
+  gl_FragColor = vec4(c, 1.0);
+}`
+
+/** See-through glass: nearly clear face-on, bright at the edges. uFat warms and thickens it. */
+const GLASS = /* glsl */ `
+uniform vec3 uColor, uWarm;
+uniform float uBase, uRim, uPower, uFat;
+varying vec3 vN, vV, vW;
+void main() {
+  float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+  vec3 c = uColor * (uBase + uRim * pow(f, uPower));
+  c += uWarm * uFat * (0.10 + 0.55 * pow(f, 1.3));
+  gl_FragColor = vec4(c, 1.0);
+}`
+
+const isMuscle = (name: string): name is Muscle => name in MUSCLES
+
+/** The hologram. Draws only when something changes, so it costs no battery at rest. */
+export class BodyScene {
+  private renderer: THREE.WebGLRenderer
+  private scene = new THREE.Scene()
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20)
+  private controls: OrbitControls
+  private composer: EffectComposer
+  private bloom: UnrealBloomPass
+  private muscles = new Map<Muscle, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>()
+  private solid: { mesh: THREE.Mesh; base: Float32Array; normals: Float32Array; part: 'skin' | 'muscle' }[] = []
+  private skin?: THREE.ShaderMaterial
+  private tape = new THREE.Group()
+  private colors: Record<'back' | 'glow' | 'bone' | 'muscle' | 'fat' | 'up' | 'down', THREE.Color>
+  private frame = 0
+  private slowFrames = 0
+  private disposed = false
+  private resize: ResizeObserver
+  private shapeKey = ''
+  private canvas: HTMLCanvasElement
+  private model: 'male' | 'female'
+
+  constructor(canvas: HTMLCanvasElement, model: 'male' | 'female', onPick: (m: Muscle) => void) {
+    this.canvas = canvas
+    this.model = model
+    const css = getComputedStyle(document.documentElement)
+    const color = (name: string) => new THREE.Color(css.getPropertyValue(`--holo-${name}`).trim())
+    this.colors = {
+      back: color('back'), glow: color('glow'), bone: color('bone'), muscle: color('muscle'),
+      fat: color('fat'), up: color('up'), down: color('down'),
+    }
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.scene.background = this.colors.back
+    this.scene.add(this.tape)
+
+    this.controls = new OrbitControls(this.camera, canvas)
+    this.controls.target.set(0, 0.86, 0)
+    this.controls.enablePan = false
+    this.controls.enableDamping = true
+    this.controls.minPolarAngle = Math.PI * 0.32
+    this.controls.maxPolarAngle = Math.PI * 0.54
+    this.controls.addEventListener('change', this.draw)
+    // Up and down scrolls the page; sideways turns the body; pinch zooms it.
+    canvas.style.touchAction = 'pan-y'
+
+    this.composer = new EffectComposer(this.renderer)
+    this.composer.addPass(new RenderPass(this.scene, this.camera))
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.34, 0.45, 0.6)
+    this.composer.addPass(this.bloom)
+    this.composer.addPass(new OutputPass())
+
+    this.resize = new ResizeObserver(this.fit)
+    this.resize.observe(canvas.parentElement!)
+    this.fit()
+    this.listenForTaps(onPick)
+  }
+
+  /** A quick fade needs no loop; everything else redraws once per change. */
+  private draw = () => {
+    if (this.frame || this.disposed) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0
+      const start = performance.now()
+      this.controls.update()
+      this.composer.render()
+      // Phones that can't keep up lose the glow, not the smoothness.
+      this.slowFrames = performance.now() - start > 40 ? this.slowFrames + 1 : 0
+      if (this.slowFrames > 8 && this.bloom.enabled) this.bloom.enabled = false
+    })
+  }
+
+  private fit = () => {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!
+    if (!w || !h) return
+    this.renderer.setSize(w, h, false)
+    this.composer.setSize(w, h)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    const distance = Math.max(3.75, 1.9 / this.camera.aspect)
+    this.controls.minDistance = distance * 0.4
+    this.controls.maxDistance = distance * 1.15
+    const offset = this.camera.position.clone().sub(this.controls.target)
+    if (offset.length() < 0.1 || !this.solid.length) offset.set(0.43, 0.13, 0.9)
+    this.camera.position.copy(this.controls.target).add(offset.setLength(distance))
+    this.draw()
+  }
+
+  async load() {
+    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/body/model/${this.model}.glb`)
+    if (this.disposed) return
+    gltf.scene.updateMatrixWorld(true)
+    for (const node of [...gltf.scene.children]) {
+      const source = node instanceof THREE.Mesh ? node : node.children.find((c) => c instanceof THREE.Mesh)
+      if (!source) continue
+      const geometry = this.unpack(source as THREE.Mesh)
+      const material = this.material(node.name)
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.name = node.name
+      if (node.name === 'skin') {
+        mesh.renderOrder = 5
+        this.skin = material
+      }
+      if (isMuscle(node.name)) this.muscles.set(node.name, mesh as never)
+      if (node.name !== 'skeleton') {
+        this.solid.push({
+          mesh, part: node.name === 'skin' ? 'skin' : 'muscle',
+          base: (geometry.attributes.position.array as Float32Array).slice(),
+          normals: geometry.attributes.normal.array as Float32Array,
+        })
+      }
+      this.scene.add(mesh)
+    }
+    await this.renderer.compileAsync(this.scene, this.camera)
+    this.draw()
+  }
+
+  /** Compressed vertices to plain metres, so tape offsets can be added. */
+  private unpack(mesh: THREE.Mesh) {
+    const { position, normal } = mesh.geometry.attributes
+    const turn = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)
+    const v = new THREE.Vector3()
+    const p = new Float32Array(position.count * 3)
+    const n = new Float32Array(position.count * 3)
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray(p, i * 3)
+      v.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize().toArray(n, i * 3)
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(p, 3))
+    geometry.setAttribute('normal', new THREE.BufferAttribute(n, 3))
+    geometry.setIndex(mesh.geometry.index)
+    return geometry
+  }
+
+  private material(name: string) {
+    if (name === 'skin' || name === 'skeleton') {
+      const skin = name === 'skin'
+      return new THREE.ShaderMaterial({
+        vertexShader: VERTEX, fragmentShader: GLASS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: {
+          uColor: { value: skin ? this.colors.glow : this.colors.bone }, uWarm: { value: this.colors.fat },
+          uBase: { value: skin ? 0.01 : 0.012 }, uRim: { value: skin ? 1.05 : 0.2 }, uPower: { value: skin ? 2.4 : 2.2 },
+          uFat: { value: 0 },
+        },
+      })
+    }
+    return new THREE.ShaderMaterial({
+      vertexShader: VERTEX, fragmentShader: MUSCLE,
+      uniforms: { uLevel: { value: 0 }, uLean: { value: 0 }, uHot: { value: this.colors.muscle }, uGlow: { value: this.colors.glow } },
+    })
+  }
+
+  update(state: SceneState) {
+    const field = offsetField(RINGS[this.model], state.offsets)
+    const key = JSON.stringify(state.offsets)
+    if (key !== this.shapeKey && this.solid.length) {
+      this.shapeKey = key
+      for (const { mesh, base, normals, part } of this.solid) {
+        const position = mesh.geometry.attributes.position
+        const p = position.array as Float32Array
+        for (let i = 0; i < p.length; i += 3) {
+          const d = field(base[i], base[i + 1])
+          // Muscle follows a smaller body all the way in, but only part of the way out.
+          const move = part === 'skin' ? d : d < 0 ? d : d * 0.35
+          p[i] = base[i] + normals[i] * move
+          p[i + 1] = base[i + 1] + normals[i + 1] * move * 0.2
+          p[i + 2] = base[i + 2] + normals[i + 2] * move
+        }
+        position.needsUpdate = true
+        mesh.geometry.computeBoundingSphere()
+      }
+    }
+    for (const { mesh, part } of this.solid) {
+      if (part === 'muscle') (mesh.material as THREE.ShaderMaterial).uniforms.uLean.value = state.lean ? 1 : 0
+    }
+    for (const [name, mesh] of this.muscles) mesh.material.uniforms.uLevel.value = state.highlight[name] ?? 0
+    if (this.skin) this.skin.uniforms.uFat.value = state.fat ?? 0
+    this.drawTape(state, field)
+    this.draw()
+  }
+
+  private drawTape(state: SceneState, field: (x: number, y: number) => number) {
+    for (const child of [...this.tape.children] as THREE.Mesh[]) {
+      child.geometry.dispose()
+      ;(child.material as THREE.Material).dispose()
+      this.tape.remove(child)
+    }
+    for (const { site, trend } of state.rings) {
+      const ring = RINGS[this.model].sites[site]
+      const cx = ring.points.reduce((t, p) => t + p[0], 0) / ring.points.length
+      const cz = ring.points.reduce((t, p) => t + p[1], 0) / ring.points.length
+      const points = ring.points.map(([x, z]) => {
+        const l = Math.hypot(x - cx, z - cz) || 1
+        const out = field(x, ring.y) + 0.005
+        return new THREE.Vector3(x + ((x - cx) / l) * out, ring.y, z + ((z - cz) / l) * out)
+      })
+      const curve = new THREE.CatmullRomCurve3(points, true, 'centripetal')
+      const color = trend === 'up' ? this.colors.up : trend === 'down' ? this.colors.down : this.colors.bone
+      this.tape.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.0035, 6, true), new THREE.MeshBasicMaterial({ color })))
+    }
+  }
+
+  /** Turn to face a side, for the Front and Back buttons. */
+  face(side: 'front' | 'back') {
+    const r = this.camera.position.distanceTo(this.controls.target)
+    const a = side === 'front' ? 0.45 : Math.PI - 0.4
+    this.camera.position.set(Math.sin(a) * r * 0.99, this.controls.target.y + r * 0.13, Math.cos(a) * r * 0.99)
+    this.draw()
+  }
+
+  private listenForTaps(onPick: (m: Muscle) => void) {
+    let from: [number, number] | null = null
+    const ray = new THREE.Raycaster()
+    this.canvas.addEventListener('pointerdown', (e) => { from = e.isPrimary ? [e.clientX, e.clientY] : null })
+    this.canvas.addEventListener('pointerup', (e) => {
+      if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 8) return
+      const r = this.canvas.getBoundingClientRect()
+      ray.setFromCamera(
+        new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera)
+      const hit = ray.intersectObjects(this.solid.filter((s) => s.part === 'muscle').map((s) => s.mesh), false)
+        .find((h) => isMuscle(h.object.name))
+      if (hit) onPick(hit.object.name as Muscle)
+    })
+  }
+
+  dispose() {
+    this.disposed = true
+    cancelAnimationFrame(this.frame)
+    this.resize.disconnect()
+    this.controls.dispose()
+    this.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      o.geometry.dispose()
+      ;(o.material as THREE.Material).dispose()
+    })
+    this.composer.dispose()
+    this.renderer.dispose()
+  }
+}

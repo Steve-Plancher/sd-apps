@@ -1,0 +1,58 @@
+import { useEffect, useRef, useState } from 'react'
+import { BodyScene, type SceneState } from '@/body/components/home/scene'
+import type { Muscle } from '@/body/types'
+
+type Props = { model: 'male' | 'female'; state: SceneState; label: string; onPick: (m: Muscle) => void; onFail: () => void }
+
+/** The 3D canvas. Its own chunk, because three.js is only needed here. */
+export default function BodyStage({ model, state, label, onPick, onFail }: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const scene = useRef<BodyScene | null>(null)
+  const latest = useRef({ state, onPick, onFail })
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    latest.current = { state, onPick, onFail }
+    scene.current?.update(state)
+  }, [state, onPick, onFail])
+
+  useEffect(() => {
+    const el = canvas.current!
+    const fail = () => latest.current.onFail()
+    let current: BodyScene | null = null
+    el.addEventListener('webglcontextlost', fail)
+    try {
+      current = new BodyScene(el, model, (m) => latest.current.onPick(m))
+      scene.current = current
+      current.load().then(() => {
+        if (scene.current !== current) return
+        current!.update(latest.current.state)
+        setReady(true)
+      }, fail)
+    } catch {
+      fail()
+    }
+    return () => {
+      el.removeEventListener('webglcontextlost', fail)
+      scene.current = null
+      current?.dispose()
+    }
+  }, [model])
+
+  return (
+    <>
+      <canvas ref={canvas} role="img" aria-label={label} data-ready={ready}
+        className={`absolute inset-0 h-full w-full cursor-grab transition-opacity duration-300 active:cursor-grabbing motion-reduce:transition-none ${ready ? 'opacity-100' : 'opacity-0'}`} />
+      {ready && (
+        <div className="absolute right-3 bottom-3 flex gap-1 rounded-xl bg-holo-back/70 p-1">
+          {(['front', 'back'] as const).map((side) => (
+            <button key={side} type="button" onClick={() => scene.current?.face(side)}
+              className="h-11 rounded-lg px-3 text-[14px] font-semibold text-holo-text capitalize focus-visible:outline-2 focus-visible:outline-holo-glow">
+              {side}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
