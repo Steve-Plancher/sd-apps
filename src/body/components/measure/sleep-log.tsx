@@ -14,14 +14,14 @@ export function SleepLog({ today }: { today: DayKey }) {
   const [status, setStatus] = useState('')
   const lastNight = addDays(today, -1)
 
-  function save(record: Sleep, proposedId: string, isEdit: boolean) {
+  async function save(record: Sleep, proposedId: string, isEdit: boolean) {
     const current = store.all('sleep')
     const existing = newestFirst(current.filter((entry) => entry.date === record.date && entry.id !== proposedId))[0]
     if (isEdit && existing && existing.date !== current.find((entry) => entry.id === proposedId)?.date) {
       return 'There’s a sleep entry for that night already. Edit it from history.'
     }
-    store.put('sleep', isEdit ? proposedId : existing?.id ?? proposedId, record)
-    if (store.error) return 'This entry could not be saved. Free some space, then try again.'
+    const saved = await store.put('sleep', isEdit ? proposedId : existing?.id ?? proposedId, record)
+    if (!saved) return 'This entry could not be saved. Free some space, then try again.'
     setStatus(`Sleep from ${dateLabel(record.date)} recorded.`)
     return ''
   }
@@ -32,10 +32,10 @@ export function SleepLog({ today }: { today: DayKey }) {
       <p role="status" className="text-[14px] text-ink-secondary empty:sr-only">{status}</p>
       <History entries={entries} summary={(entry) => `${entry.hours} h · ${entry.quality}/5`}
         edit={(entry) => <SleepFields entry={entry} lastNight={lastNight} save={save} />}
-        remove={(entry) => {
-          store.remove('sleep', entry.id)
-          setStatus(store.error ? '' : 'Entry deleted.')
-          return !store.error
+        remove={async (entry) => {
+          const removed = await store.remove('sleep', entry.id)
+          setStatus(removed ? 'Entry deleted.' : '')
+          return removed
         }} />
     </div>
   )
@@ -44,7 +44,7 @@ export function SleepLog({ today }: { today: DayKey }) {
 function SleepFields({ entry, lastNight, save }: {
   entry?: Rec<'sleep'>
   lastNight: DayKey
-  save: (record: Sleep, id: string, isEdit: boolean) => string
+  save: (record: Sleep, id: string, isEdit: boolean) => Promise<string>
 }) {
   const [editedHours, setHours] = useState<string | null>(null)
   const [editedQuality, setQuality] = useState<string | null>(null)
@@ -55,7 +55,7 @@ function SleepFields({ entry, lastNight, save }: {
   const quality = editedQuality ?? String(entry?.quality ?? '')
   const date = editedDate ?? entry?.date ?? lastNight
 
-  function commit(nextQuality = quality) {
+  async function commit(nextQuality = quality) {
     const currentNight = addDays(dayKey(), -1)
     const logDate = editedDate ?? entry?.date ?? currentNight
     const value = decimal(hours)
@@ -76,7 +76,7 @@ function SleepFields({ entry, lastNight, save }: {
       setError('')
       return
     }
-    const issue = save({ hours: value, quality: score, date: logDate }, id.current ??= newId(), Boolean(entry))
+    const issue = await save({ hours: value, quality: score, date: logDate }, id.current ??= newId(), Boolean(entry))
     setError(issue)
     if (!issue) {
       if (!entry) id.current = undefined
@@ -89,13 +89,13 @@ function SleepFields({ entry, lastNight, save }: {
   const fields = (
     <>
       <Field label="Night of" type="date" value={date} max={entry && entry.date > lastNight ? entry.date : lastNight}
-        onChange={(e) => setDate(e.target.value)} onBlur={entry ? () => commit() : undefined} />
+        onChange={(e) => setDate(e.target.value)} onBlur={entry ? () => void commit() : undefined} />
       <div className="grid grid-cols-2 gap-3">
         <Field label="Hours slept" inputMode="decimal" value={hours}
-          onChange={(e) => setHours(e.target.value)} onBlur={entry ? () => commit() : undefined} />
+          onChange={(e) => setHours(e.target.value)} onBlur={entry ? () => void commit() : undefined} />
         <SelectField label="Sleep quality" value={quality} onChange={(value) => {
           setQuality(value)
-          if (entry) commit(value)
+          if (entry) void commit(value)
         }}>
           <option value="" disabled>Choose 1–5</option>
           <option value="1">1 · Very poor</option>
@@ -111,7 +111,7 @@ function SleepFields({ entry, lastNight, save }: {
 
   function log(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    commit()
+    void commit()
   }
   return entry ? fields : (
     <form className={`${panel} space-y-3`} onSubmit={log} noValidate>

@@ -50,15 +50,15 @@ export function PlanView() {
     }
   }
 
-  const use = () => {
+  const use = async () => {
     if (!draft || store.all('profile').find(({ id }) => id === profile?.id)?.safetyFlag !== false) return
     const current = store.all('routine')
     const replaced = current.filter(({ active, id }) => id !== draft.id && (active || previous.current.has(id)))
     previous.current = new Set(replaced.map(({ id }) => id))
-    const installed = installRoutine(draft.routine, draft.id, replaced, (id, routine) => {
-      store.put('routine', id, routine)
-      if (!store.error && id !== draft.id) previous.current.delete(id)
-      return !store.error
+    const installed = await installRoutine(draft.routine, draft.id, replaced, async (id, routine) => {
+      const saved = await store.put('routine', id, routine)
+      if (saved && id !== draft.id) previous.current.delete(id)
+      return saved
     })
     if (installed) window.location.hash = bodyHref.training
     else setMessage('This device couldn’t finish saving the workout. Try again once there’s space.')

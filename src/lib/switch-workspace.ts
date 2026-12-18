@@ -4,10 +4,18 @@ const HOME: Record<Workspace, string> = { brain: '#/today', body: '#/body/home' 
 
 /** Body is its own chunk. Fetching it before the flip means there's never a blank card. */
 export const loadBody = () =>
-  import('@/body/body-workspace').then((module) => {
+  import('@/body/body-workspace').then(async (module) => {
+    // Its saved data too: IndexedDB can only be read asynchronously.
+    if (account) await module.prepareBody(account)
     body = module.default
     return module
   })
+
+let account: string | undefined
+/** Whose data to have ready. Set as soon as someone is signed in. */
+export const setBodyAccount = (userId: string) => {
+  account = userId
+}
 
 let body: typeof import('@/body/body-workspace').default | undefined
 

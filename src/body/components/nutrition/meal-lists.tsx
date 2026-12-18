@@ -93,16 +93,16 @@ export function MealNameSheet({ title, name, onClose, onSave, onRemove }: {
   title: string
   name: string
   onClose: () => void
-  onSave: (name: string) => boolean
+  onSave: (name: string) => Promise<boolean>
   onRemove?: () => void
 }) {
   const [value, setValue] = useState(name)
   const [error, setError] = useState('')
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!value.trim()) return setError('Enter a name for this saved meal.')
-    if (!onSave(value.trim())) setError('This device couldn’t save the change.')
+    if (!await onSave(value.trim())) setError('This device couldn’t save the change.')
   }
 
   return (
@@ -128,7 +128,7 @@ export function RemoveMealSheet({ name, saved, onClose, onRemove }: {
   name: string
   saved: boolean
   onClose: () => void
-  onRemove: () => boolean
+  onRemove: () => Promise<boolean>
 }) {
   const [error, setError] = useState('')
   return (
@@ -140,7 +140,7 @@ export function RemoveMealSheet({ name, saved, onClose, onRemove }: {
         <button
           type="button"
           className={`${primaryClass} bg-critical hover:bg-critical`}
-          onClick={() => { if (!onRemove()) setError('This device couldn’t remove the meal.') }}
+          onClick={async () => { if (!await onRemove()) setError('This device couldn’t remove the meal.') }}
         >
           {saved ? 'Remove saved meal' : 'Delete meal'}
         </button>

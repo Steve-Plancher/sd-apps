@@ -1,3 +1,5 @@
+import { useReducedMotion } from 'motion/react'
+import * as m from 'motion/react-m'
 import { useEffect, useRef, useState } from 'react'
 import { BodyScene, type SceneState } from '@/body/components/home/scene'
 import type { Muscle } from '@/body/types'
@@ -10,6 +12,7 @@ export default function BodyStage({ model, state, label, onPick, onFail }: Props
   const scene = useRef<BodyScene | null>(null)
   const latest = useRef({ state, onPick, onFail })
   const [ready, setReady] = useState(false)
+  const still = useReducedMotion()
 
   useEffect(() => {
     latest.current = { state, onPick, onFail }
@@ -44,8 +47,9 @@ export default function BodyStage({ model, state, label, onPick, onFail }: Props
 
   return (
     <>
-      <canvas ref={canvas} role="img" aria-label={label} data-ready={ready}
-        className={`absolute inset-0 h-full w-full cursor-grab transition-opacity duration-300 active:cursor-grabbing motion-reduce:transition-none ${ready ? 'opacity-100' : 'opacity-0'}`} />
+      <m.canvas ref={canvas} role="img" aria-label={label} data-ready={ready}
+        initial={{ opacity: 0 }} animate={{ opacity: ready ? 1 : 0 }} transition={{ duration: still ? 0 : 0.3, ease: [0.4, 0, 0.2, 1] }}
+        className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing" />
       {ready && (
         <div className="absolute right-3 bottom-3 flex gap-1 rounded-xl bg-holo-back/70 p-1">
           {(['front', 'back'] as const).map((side) => (

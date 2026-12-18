@@ -1,14 +1,20 @@
-import type { Session } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { storedSession, supabase } from '@/lib/supabase'
 
 /** `undefined` while the stored session is still being read. */
 export function useAuth() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
 
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    // With no connection an expired sign-in can't be renewed, so open with the stored one.
+    if (!navigator.onLine) setSession(storedSession() ?? undefined)
+    void supabase.auth.getSession().then(({ data, error }) =>
+      setSession(data.session ?? (error && isAuthRetryableFetchError(error) ? storedSession() : null)))
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // getSession above already answers this one, and knows why when there's no session.
+      if (event !== 'INITIAL_SESSION') setSession(next)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 

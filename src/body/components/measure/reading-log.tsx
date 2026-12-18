@@ -30,10 +30,10 @@ export function ReadingLog({ profile, today, site }: Props & { site: Reading['si
   const [status, setStatus] = useState('')
   const unit = site === 'weight' ? profile.weightUnit ?? 'lb' : profile.lengthUnit ?? 'in'
 
-  function save(reading: Reading, id: string) {
-    store.put('reading', id, reading)
-    setStatus(store.error ? '' : `${SITE_LABELS[site]} recorded.`)
-    return !store.error
+  async function save(reading: Reading, id: string) {
+    const saved = await store.put('reading', id, reading)
+    setStatus(saved ? `${SITE_LABELS[site]} recorded.` : '')
+    return saved
   }
 
   return (
@@ -42,10 +42,10 @@ export function ReadingLog({ profile, today, site }: Props & { site: Reading['si
       <p role="status" className="text-[14px] text-ink-secondary empty:sr-only">{status}</p>
       <History entries={entries} summary={(entry) => `${entry.value} ${entry.unit}`}
         edit={(entry) => <ReadingFields site={site} model={profile.bodyModel} unit={entry.unit} entry={entry} today={today} save={save} />}
-        remove={(entry) => {
-          store.remove('reading', entry.id)
-          setStatus(store.error ? '' : 'Entry deleted.')
-          return !store.error
+        remove={async (entry) => {
+          const removed = await store.remove('reading', entry.id)
+          setStatus(removed ? 'Entry deleted.' : '')
+          return removed
         }} />
     </div>
   )
@@ -57,7 +57,7 @@ function ReadingFields({ site, model, unit: preferredUnit, entry, today, save }:
   unit: Reading['unit']
   entry?: Rec<'reading'>
   today: DayKey
-  save: (reading: Reading, id: string) => boolean
+  save: (reading: Reading, id: string) => Promise<boolean>
 }) {
   const [editedValue, setValue] = useState<string | null>(null)
   const [editedDate, setDate] = useState<DayKey | null>(null)
@@ -69,7 +69,7 @@ function ReadingFields({ site, model, unit: preferredUnit, entry, today, save }:
   const date = editedDate ?? entry?.date ?? today
   const unit = editedUnit ?? preferredUnit
 
-  function commit(event?: FormEvent<HTMLFormElement>) {
+  async function commit(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault()
     const currentDay = dayKey()
     const logDate = editedDate ?? entry?.date ?? currentDay
@@ -83,7 +83,7 @@ function ReadingFields({ site, model, unit: preferredUnit, entry, today, save }:
       return
     }
     const id = entry?.id ?? (pendingId.current ??= newId())
-    if (!save({ site, unit, value: number, date: logDate }, id)) {
+    if (!await save({ site, unit, value: number, date: logDate }, id)) {
       setError('This entry could not be saved. Free some space, then try again.')
       return
     }
@@ -97,7 +97,7 @@ function ReadingFields({ site, model, unit: preferredUnit, entry, today, save }:
     <>
       <div className={entry ? '' : 'grid grid-cols-2 gap-3'}>
         <Field label="Date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)}
-          onBlur={entry ? () => commit() : undefined} />
+          onBlur={entry ? () => void commit() : undefined} />
         {!entry && (
           <SelectField label="Unit" value={unit} onChange={setUnit}>
             {(site === 'weight' ? ['lb', 'kg'] : ['in', 'cm']).map((item) => <option key={item}>{item}</option>)}
@@ -105,12 +105,12 @@ function ReadingFields({ site, model, unit: preferredUnit, entry, today, save }:
         )}
       </div>
       <MeasurementField site={site} unit={unit} model={model} value={value} onChange={setValue}
-        onBlur={entry ? () => commit() : undefined} />
+        onBlur={entry ? () => void commit() : undefined} />
       {error && <p role="alert" className="text-[14px] text-critical">{error}</p>}
     </>
   )
   return entry ? fields : (
-    <form className={`${panel} space-y-3`} onSubmit={commit} noValidate>
+    <form className={`${panel} space-y-3`} onSubmit={(event) => void commit(event)} noValidate>
       {fields}
       <button type="submit" className={`${primary} w-full sm:w-auto`}>Log {name}</button>
     </form>

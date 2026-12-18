@@ -6,6 +6,7 @@ import { addDays, ageOn, nextMonthStart, weekStart } from '@/body/lib/week'
 import { BodyStore } from '@/body/store'
 import { MUSCLES, type Muscle } from '@/body/types'
 import { check } from './check'
+import { memory } from './fake-device'
 
 check('Sunday belongs to the week before', weekStart('2026-12-20'), '2026-12-14')
 check('Monday starts a week', weekStart('2026-12-21'), '2026-12-21')
@@ -23,40 +24,35 @@ check('every exercise has three steps and media', EXERCISES.filter((e) => e.step
 check('every muscle has a first choice', (Object.keys(MUSCLES) as Muscle[]).filter((m) => !exercisesFor(m)[0]), [])
 check('starter exercises exist', [...STARTER.items, ...STARTER.short.items].every((i) => EXERCISE_BY_ID[i.exerciseId]))
 
-const memory = new Map<string, string>()
-let full = false
-Object.assign(globalThis, {
-  localStorage: {
-    getItem: (k: string) => memory.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      if (full) throw new Error('quota')
-      memory.set(k, v)
-    },
-  },
-})
-const a = new BodyStore('user-a')
-a.put('sleep', 's1', { date: '2026-12-18', hours: 7, quality: 4 })
-check('a new session reads what was saved', new BodyStore('user-a').all('sleep').map((s) => s.hours), [7])
-check('another account sees nothing', new BodyStore('user-b').all('sleep'), [])
-a.remove('sleep', 's1')
-check('a deleted record disappears', [a.all('sleep'), new BodyStore('user-a').all('sleep')], [[], []])
-full = true
-a.put('sleep', 's2', { date: '2026-12-18', hours: 6, quality: 3 })
+const a = await BodyStore.open('user-a')
+await a.put('sleep', 's1', { date: '2026-12-18', hours: 7, quality: 4 })
+check('a new session reads what was saved', (await BodyStore.open('user-a')).all('sleep').map((s) => s.hours), [7])
+check('another account sees nothing', (await BodyStore.open('user-b')).all('sleep'), [])
+await a.remove('sleep', 's1')
+check('a deleted record disappears', [a.all('sleep'), (await BodyStore.open('user-a')).all('sleep')], [[], []])
+const full = () => { throw new Error('quota') }
+a.db.records.hook('creating', full)
+check('a full device refuses the save', await a.put('sleep', 's2', { date: '2026-12-18', hours: 6, quality: 3 }), false)
 check('a full device says so', a.error !== null)
-full = false
+a.db.records.hook('creating').unsubscribe(full)
 memory.set('sdbt:user-c:sleep', '{broken')
-const c = new BodyStore('user-c')
-check('damaged data is kept, not overwritten', [c.error !== null, [...memory.keys()].some((k) => k.includes('damaged'))], [true, true])
+const c = await BodyStore.open('user-c')
+check('damaged data is kept, not overwritten', [c.error !== null, memory.get('sdbt:user-c:sleep')], [true, '{broken'])
 check('failed writes stay out of the live records and backup',
-  [a.all('sleep'), a.backup().records.sleep.some((row) => row.id === 's2')], [[], false])
+  [a.all('sleep'), (await a.backup()).records.sleep.some((row) => row.id === 's2')], [[], false])
 memory.set('sdbt:user-legacy:sleep', 'null')
-const legacy = new BodyStore('user-legacy')
+const legacy = await BodyStore.open('user-legacy')
 check('a saved null table opens without breaking the screen', (() => {
   try { return legacy.all('sleep') } catch { return 'could not read' }
 })(), [])
 
-const firstTab = new BodyStore('same-user')
-const secondTab = new BodyStore('same-user')
-firstTab.put('sleep', 'night', { date: '2026-12-18', hours: 7, quality: 4 })
-secondTab.remove('sleep', 'night')
-check('delete uses the latest local copy, even before the storage event', new BodyStore('same-user').all('sleep'), [])
+const firstTab = await BodyStore.open('same-user')
+const secondTab = await BodyStore.open('same-user')
+await firstTab.put('sleep', 'night', { date: '2026-12-18', hours: 7, quality: 4 })
+await secondTab.remove('sleep', 'night')
+check('delete uses the latest copy, even before the other tab has heard of it', (await BodyStore.open('same-user')).all('sleep'), [])
+const heard = async () => { for (let i = 0; i < 50 && firstTab.all('sleep').length; i++) await new Promise((r) => setTimeout(r, 10)); return firstTab.all('sleep') }
+check('and the first tab hears about it by itself', await heard(), [])
+const [x, y] = await Promise.all([firstTab.put('sleep', 'n2', { date: '2026-12-17', hours: 5, quality: 2 }), secondTab.put('sleep', 'n3', { date: '2026-12-16', hours: 6, quality: 2 })])
+check('two tabs saving at the same moment both keep their record', [x, y, (await BodyStore.open('same-user')).all('sleep').length], [true, true, 2])
+process.exit()

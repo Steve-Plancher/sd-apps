@@ -4,7 +4,7 @@ import { SignIn } from '@/components/auth/sign-in'
 import { SdbtMark, SdsbMark } from '@/components/brand/logo'
 import { useAuth } from '@/hooks/use-auth'
 import { useTheme } from '@/hooks/use-theme'
-import { loadBody, loadedBody } from '@/lib/switch-workspace'
+import { loadBody, loadedBody, setBodyAccount } from '@/lib/switch-workspace'
 import { applyWorkspace, useWorkspace, type Workspace } from '@/lib/workspace'
 
 const LazyBody = lazy(loadBody)
@@ -39,6 +39,8 @@ function SignedIn({ userId, email, workspace }: { userId: string; email: string;
   // Brain's data isn't requested until Brain has been opened.
   const [brainOpened, setBrainOpened] = useState(workspace === 'brain')
   if (workspace === 'brain' && !brainOpened) setBrainOpened(true)
+
+  useLayoutEffect(() => setBodyAccount(userId), [userId])
 
   // Fetch the Body chunk quietly, so the first flip doesn't wait for it.
   useEffect(() => {

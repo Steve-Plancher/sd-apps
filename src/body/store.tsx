@@ -1,20 +1,17 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { liveQuery, type Subscription } from 'dexie'
+import { createContext, lazy, Suspense, use, useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import { copyFromLocalStorage, validRow } from '@/body/copy-local'
 import { STARTER } from '@/body/data/starter'
+import { bodyDb, type BodyDb, type Row, type StoredRow } from '@/body/db'
 import { dayKey } from '@/body/lib/week'
 import type { ServerRow } from '@/body/sync'
 import { KINDS, type Kind, type Rec, type Records } from '@/body/types'
 
-type Row = { id: string; updatedAt: string; dirty: boolean; deleted?: true; data: unknown }
-type Table = Record<string, Row>
-const keyFor = (userId: string, kind: Kind) => `sdbt:${userId}:${kind}`
 const SAVE_ERROR = 'This device couldn’t save the last change. Try again.'
 const READ_ERROR = 'Saved records on this device couldn’t be read.'
 const DAMAGED = 'Some saved data on this device could not be read. A copy was kept.'
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
-const validRow = (row: unknown): row is Row =>
-  object(row) && typeof row.id === 'string' && row.id.length > 0 && row.id.length <= 80 &&
-  typeof row.updatedAt === 'string' && Number.isFinite(Date.parse(row.updatedAt)) && object(row.data)
 
 /** Defaults for records saved before these fields were present. Stored data is left intact. */
 function recordView<K extends Kind>(kind: K, row: Row): Rec<K> {
@@ -42,89 +39,122 @@ function viewDefaults(kind: Kind, data: Record<string, unknown>) {
   }
 }
 
-/** Body records stay on this device, with a separate set of keys per account. */
+/**
+ * Body records stay on this device, in a separate IndexedDB database per account.
+ * Reads come from memory, kept current by Dexie's live queries, which also see other
+ * tabs. A change shows only after the database has stored it, so nothing looks saved
+ * when it isn't.
+ */
 export class BodyStore {
-  private tables = new Map<Kind, { raw: string | null; rows: Table }>()
+  private tables = new Map<Kind, Map<string, StoredRow>>()
   private views = new Map<Kind, unknown[]>()
+  private versions = new Map<Kind, number>()
   private listeners = new Set<() => void>()
+  private watching: Subscription[] = []
+  private savedCursor = 0
   readonly userId: string
+  readonly db: BodyDb
   error: string | null = null
 
-  constructor(userId: string) {
+  private constructor(userId: string) {
     this.userId = userId
-    for (const kind of KINDS) this.latestTable(kind)
+    this.db = bodyDb(userId)
   }
 
-  private read(kind: Kind): Table {
-    const key = keyFor(this.userId, kind)
-    const raw = localStorage.getItem(key)
-    const cached = this.tables.get(kind)
-    if (cached && raw === cached.raw) return cached.rows
-
-    const rows: Table = Object.create(null)
-    if (raw !== null) {
-      let parsed: unknown
-      try { parsed = JSON.parse(raw) } catch { /* Keep the original bytes below. */ }
-      const entries = object(parsed) ? Object.entries(parsed) : []
-      for (const [id, row] of entries) {
-        if (validRow(row) && row.id === id) rows[id] = { ...row, updatedAt: new Date(row.updatedAt).toISOString() }
-      }
-      if (!object(parsed) || Object.keys(rows).length !== entries.length) {
-        const copyKey = `${key}:damaged`
-        const previous = localStorage.getItem(copyKey)
-        if (previous !== raw) {
-          if (previous !== null) localStorage.setItem(`${copyKey}-${Date.now()}`, previous)
-          localStorage.setItem(copyKey, raw)
-        }
-        this.error = DAMAGED
-      }
+  /** Open the account's database, bring over older saved data, and load it into memory. */
+  static async open(userId: string): Promise<BodyStore> {
+    const store = new BodyStore(userId)
+    try {
+      await store.db.open()
+      if (await copyFromLocalStorage(store.db, userId)) store.error = DAMAGED
+      const [rows, cursor] = await Promise.all([store.db.records.toArray(), store.db.meta.get('cursor')])
+      for (const kind of KINDS) store.show(kind, rows.filter((row) => row.kind === kind))
+      store.savedCursor = Number(cursor?.value) || 0
+      store.watch()
+    } catch {
+      store.error = READ_ERROR
     }
-    this.tables.set(kind, { raw, rows })
-    this.views.delete(kind)
-    return rows
+    return store
   }
 
-  private onStorage = (event: StorageEvent) => {
-    const kinds = event.key === null ? KINDS : KINDS.filter((kind) => event.key === keyFor(this.userId, kind))
-    if (!kinds.length) return
-    for (const kind of kinds) this.latestTable(kind)
-    this.changed()
+  close() {
+    for (const subscription of this.watching) subscription.unsubscribe()
+    this.db.close()
+  }
+
+  private rowsOf = (kind: Kind) => this.db.records.where({ kind }).toArray()
+
+  private show(kind: Kind, rows: StoredRow[]) {
+    this.tables.set(kind, new Map(rows.map((row) => [row.id, row])))
+    this.views.delete(kind)
+  }
+
+  /** Follow changes made by other tabs. This tab's own changes are already in memory. */
+  private watch() {
+    this.watching = KINDS.map((kind) => liveQuery(async () => {
+      const version = this.versions.get(kind)
+      return { version, rows: await this.rowsOf(kind) }
+    }).subscribe({
+      next: ({ version, rows }) => {
+        // Read before this tab's latest save finished: read again instead of going back in time.
+        if (version !== this.versions.get(kind)) return void this.reload(kind)
+        const now = this.tables.get(kind)
+        if (now?.size === rows.length && rows.every((row) => same(now.get(row.id), row))) return
+        this.show(kind, rows)
+        this.changed()
+      },
+      error: () => { this.error = READ_ERROR; this.changed() },
+    }))
+  }
+
+  private async reload(kind: Kind) {
+    try {
+      for (;;) {
+        const version = this.versions.get(kind)
+        const rows = await this.rowsOf(kind)
+        if (version !== this.versions.get(kind)) continue
+        this.show(kind, rows)
+        this.changed()
+        return
+      }
+    } catch { /* The live query reports read problems. */ }
+  }
+
+  /** Put stored rows into memory, right after their transaction finished. */
+  private apply(rows: StoredRow[]) {
+    for (const row of rows) {
+      const table = this.tables.get(row.kind) ?? new Map<string, StoredRow>()
+      table.set(row.id, row)
+      this.tables.set(row.kind, table)
+      this.views.delete(row.kind)
+      this.versions.set(row.kind, (this.versions.get(row.kind) ?? 0) + 1)
+    }
   }
 
   subscribe = (fn: () => void) => {
-    if (!this.listeners.size) {
-      window.addEventListener('storage', this.onStorage)
-      for (const kind of KINDS) this.latestTable(kind)
-    }
     this.listeners.add(fn)
-    return () => {
-      this.listeners.delete(fn)
-      if (!this.listeners.size) window.removeEventListener('storage', this.onStorage)
-    }
+    return () => void this.listeners.delete(fn)
   }
 
   private changed() {
     for (const fn of this.listeners) fn()
   }
 
-  private save(kind: Kind, rows: Table, dataChanged = true) {
-    const raw = JSON.stringify(rows)
-    localStorage.setItem(keyFor(this.userId, kind), raw)
-    this.tables.set(kind, { raw, rows })
-    if (dataChanged) this.views.delete(kind)
-  }
-
-  private edit<K extends Kind>(kind: K, id: string, change: (row?: Row) => Records[K] | 'delete' | null): boolean {
+  private async edit<K extends Kind>(kind: K, id: string, change: (row?: StoredRow) => Records[K] | 'delete' | null): Promise<boolean> {
     try {
-      const rows = this.read(kind)
-      const row = Object.hasOwn(rows, id) ? rows[id] : undefined
-      const data = change(row)
-      if (data === null) return false
-      const updatedAt = new Date(Math.max(Date.now(), row ? Date.parse(row.updatedAt) + 1 : 0)).toISOString()
-      const next: Row = data === 'delete'
-        ? { id, data: row?.data, updatedAt, dirty: true, deleted: true }
-        : { id, updatedAt, dirty: true, data: withoutMetadata(data) }
-      this.save(kind, { ...rows, [id]: next })
+      const saved = await this.db.transaction('rw', this.db.records, async () => {
+        const row = await this.db.records.get([kind, id])
+        const data = change(row)
+        if (data === null) return null
+        const updatedAt = new Date(Math.max(Date.now(), row ? Date.parse(row.updatedAt) + 1 : 0)).toISOString()
+        const next: StoredRow = data === 'delete'
+          ? { kind, id, data: row?.data, updatedAt, dirty: true, deleted: true }
+          : { kind, id, updatedAt, dirty: true, data: withoutMetadata(data) }
+        await this.db.records.put(next)
+        return next
+      })
+      if (!saved) return false
+      this.apply([saved])
       this.error = null
       return true
     } catch {
@@ -138,23 +168,24 @@ export class BodyStore {
   /** Live records of one kind. The array is stable until that kind changes. */
   all<K extends Kind>(kind: K): Rec<K>[] {
     if (!this.views.has(kind)) {
-      const rows = Object.values(this.tables.get(kind)?.rows ?? {})
+      const rows = [...this.tables.get(kind)?.values() ?? []]
       this.views.set(kind, rows.filter((r) => !r.deleted).map((row) => recordView(kind, row)))
     }
     return this.views.get(kind) as Rec<K>[]
   }
 
-  /** Read edits from another tab even if its storage event hasn't arrived yet. */
-  latest<K extends Kind>(kind: K): Rec<K>[] {
-    this.latestTable(kind)
+  /** Straight from the database, so edits from another tab are there even before its live query ran. */
+  async latest<K extends Kind>(kind: K): Promise<Rec<K>[]> {
+    await this.reload(kind)
     return this.all(kind)
   }
 
+  /** All three answer true once the change is stored, and false if it wasn't. */
   put<K extends Kind>(kind: K, id: string, data: Records[K]) {
     return this.edit(kind, id, () => data)
   }
 
-  update<K extends Kind>(kind: K, id: string, change: (current: Rec<K> | null) => Records[K] | null): boolean {
+  update<K extends Kind>(kind: K, id: string, change: (current: Rec<K> | null) => Records[K] | null) {
     return this.edit(kind, id, (row) => change(row && !row.deleted ? recordView(kind, row) : null))
   }
 
@@ -163,111 +194,82 @@ export class BodyStore {
       row && !row.deleted && (!allowed || allowed(recordView(kind, row))) ? 'delete' : null)
   }
 
-  private get cursorKey() {
-    return `sdbt:${this.userId}:cursor`
-  }
-
   get cursor(): number {
-    try {
-      const value = Number(localStorage.getItem(this.cursorKey))
-      return Number.isSafeInteger(value) && value > 0 ? value : 0
-    } catch {
-      return 0
-    }
+    return this.savedCursor
   }
 
-  hasUnsent = () => KINDS.some((k) => Object.values(this.tables.get(k)?.rows ?? {}).some((r) => r.dirty))
+  hasUnsent = () => KINDS.some((kind) => [...this.tables.get(kind)?.values() ?? []].some((row) => row.dirty))
 
-  unsent(limit: number): ServerRow[] {
-    const pending: ServerRow[] = []
-    for (const kind of KINDS) {
-      for (const r of Object.values(this.read(kind))) {
-        if (r.dirty) pending.push({ kind, id: r.id, data: r.data, deleted: !!r.deleted, updated_at: r.updatedAt })
-        if (pending.length === limit) return pending
-      }
-    }
-    return pending
+  async unsent(limit: number): Promise<ServerRow[]> {
+    const rows = await this.db.records.filter((row) => row.dirty).limit(limit).toArray()
+    return rows.map((r) => ({ kind: r.kind, id: r.id, data: r.data, deleted: !!r.deleted, updated_at: r.updatedAt }))
   }
 
   /** Apply the server's answer only if this is still the revision that was sent. */
-  markSent(rows: ServerRow[], accepted = rows) {
+  async markSent(rows: ServerRow[], accepted = rows) {
     const sent = new Map(rows.map((row) => [JSON.stringify([row.kind, row.id]), row]))
-    this.merge(accepted, (row, mine) => {
+    await this.merge(accepted, (row, mine) => {
       const submitted = sent.get(JSON.stringify([row.kind, row.id]))
       if (!mine?.dirty || !submitted || mine.updatedAt !== submitted.updated_at ||
         !!mine.deleted !== submitted.deleted || JSON.stringify(mine.data) !== JSON.stringify(submitted.data)) return null
       return serverRow(row)
-    }, true)
+    })
   }
 
-  /** Only move the cursor once the whole page is safely stored. */
-  receive(rows: (ServerRow & { seq: number })[]): number {
-    const count = this.merge(rows, (row, mine) => {
+  /** A page of rows and the new place in the sync are stored together, or not at all. */
+  async receive(rows: (ServerRow & { seq: number })[]): Promise<number> {
+    const cursor = Math.max(this.savedCursor, ...rows.map((r) => r.seq))
+    const count = await this.merge(rows, (row, mine) => {
       const next = serverRow(row)
       return mine && mine.updatedAt >= next.updatedAt ? null : next
-    }, true)
+    }, cursor)
+    this.savedCursor = cursor
+    return count
+  }
+
+  private async merge(rows: ServerRow[], next: (row: ServerRow, mine: StoredRow | undefined) => StoredRow | null, cursor?: number): Promise<number> {
+    const known = rows.filter((row) => KINDS.includes(row.kind))
     try {
-      const previous = this.cursor
-      const cursor = Math.max(previous, ...rows.map((r) => r.seq))
-      if (cursor > previous) localStorage.setItem(this.cursorKey, String(cursor))
+      const changed = await this.db.transaction('rw', this.db.records, this.db.meta, async () => {
+        // A later duplicate in the same batch must see the earlier one.
+        const mine = new Map<string, StoredRow>()
+        for (const row of await this.db.records.bulkGet(known.map((row) => [row.kind, row.id] as [Kind, string]))) {
+          if (row) mine.set(`${row.kind}/${row.id}`, row)
+        }
+        const result = new Map<string, StoredRow>()
+        for (const row of known) {
+          const key = `${row.kind}/${row.id}`
+          const current = next(row, mine.get(key))
+          if (!current) continue
+          mine.set(key, current)
+          result.set(key, current)
+        }
+        await this.db.records.bulkPut([...result.values()])
+        if (cursor !== undefined) await this.db.meta.put({ key: 'cursor', value: cursor })
+        return [...result.values()]
+      })
+      this.apply(changed)
+      if (changed.length && this.error === SAVE_ERROR) this.error = null
+      return changed.length
     } catch (error) {
       this.error = SAVE_ERROR
-      this.changed()
       throw error
-    }
-    return count
-  }
-
-  private merge(rows: ServerRow[], next: (row: ServerRow, mine: Row | undefined) => Row | null, throwOnError = false): number {
-    let count = 0
-    let failed = false
-    for (const kind of KINDS) {
-      const group = rows.filter((row) => row.kind === kind)
-      if (!group.length) continue
-      try {
-        const table: Table = Object.assign(Object.create(null), this.read(kind))
-        let changed = 0
-        let dataChanged = false
-        for (const row of group) {
-          const old = table[row.id]
-          const current = next(row, old)
-          if (!current) continue
-          table[row.id] = current
-          changed++
-          dataChanged ||= !old || old.updatedAt !== current.updatedAt || old.deleted !== current.deleted ||
-            JSON.stringify(old.data) !== JSON.stringify(current.data)
-        }
-        if (changed) this.save(kind, table, dataChanged)
-        count += changed
-      } catch {
-        failed = true
-      }
-    }
-    if (failed) this.error = SAVE_ERROR
-    else if (count && this.error === SAVE_ERROR) this.error = null
-    this.changed()
-    if (failed && throwOnError) throw new Error(SAVE_ERROR)
-    return count
-  }
-
-  private latestTable(kind: Kind): Table {
-    try {
-      return this.read(kind)
-    } catch {
-      this.error = READ_ERROR
-      return this.tables.get(kind)?.rows ?? {}
+    } finally {
+      this.changed()
     }
   }
 
-  backup(): Backup {
+  async backup(): Promise<Backup> {
+    const rows = await this.db.records.toArray()
     return {
       app: 'sdbt', version: 1, savedAt: new Date().toISOString(),
-      records: Object.fromEntries(KINDS.map((k) => [k, Object.values(this.latestTable(k))])),
+      records: Object.fromEntries(KINDS.map((kind) => [kind,
+        rows.filter((row) => row.kind === kind).map(({ kind: _kind, ...row }) => row)])),
     }
   }
 
   /** Add a backup to what's here. The newer copy of each record wins. */
-  restore(file: unknown): number {
+  async restore(file: unknown): Promise<number> {
     if (!object(file) || file.app !== 'sdbt' || file.version !== 1 || !object(file.records)) {
       throw new Error('That isn’t an SDBT backup file.')
     }
@@ -277,21 +279,29 @@ export class BodyStore {
       return (Array.isArray(entries) ? entries : []).filter(validRow)
         .map((r) => ({ kind, id: r.id, data: r.data, deleted: !!r.deleted, updated_at: r.updatedAt }))
     })
-    return this.merge(rows, (row, mine) => {
-      const next = serverRow(row)
-      return mine && mine.updatedAt >= next.updatedAt ? null : { ...next, dirty: true }
-    })
+    try {
+      return await this.merge(rows, (row, mine) => {
+        const next = serverRow(row)
+        return mine && mine.updatedAt >= next.updatedAt ? null : { ...next, dirty: true }
+      })
+    } catch {
+      // The banner says it couldn't save.
+      return 0
+    }
   }
 }
+
+const same = (a: StoredRow | undefined, b: StoredRow) =>
+  a?.updatedAt === b.updatedAt && a.dirty === b.dirty && a.deleted === b.deleted
 
 function withoutMetadata(data: object) {
   const { id: _id, updatedAt: _at, ...clean } = data as Record<string, unknown>
   return clean
 }
 
-const serverRow = (row: ServerRow): Row => ({
-  id: row.id, updatedAt: new Date(row.updated_at).toISOString(), dirty: false, data: row.data,
-  deleted: row.deleted ? true : undefined,
+const serverRow = (row: ServerRow): StoredRow => ({
+  kind: row.kind, id: row.id, updatedAt: new Date(row.updated_at).toISOString(), dirty: false, data: row.data,
+  ...(row.deleted && { deleted: true as const }),
 })
 
 export type Backup = { app: 'sdbt'; version: 1; savedAt: string; records: Record<string, Row[]> }
@@ -299,17 +309,30 @@ export type Backup = { app: 'sdbt'; version: 1; savedAt: string; records: Record
 const Context = createContext<BodyStore | null>(null)
 const CloudSession = lazy(() => import('@/body/cloud').then(({ CloudSession }) => ({ default: CloudSession })))
 
-function AccountStore({ userId, children }: { userId: string; children: ReactNode }) {
-  const [store] = useState(() => new BodyStore(userId))
-  return <Context value={store}>
+/** One open store per account for as long as the app runs, as Dexie recommends. */
+const stores = new Map<string, BodyStore>()
+const opening = new Map<string, Promise<BodyStore>>()
+
+export function openBodyStore(userId: string): Promise<BodyStore> {
+  let open = opening.get(userId)
+  if (!open) {
+    open = BodyStore.open(userId).then((store) => {
+      stores.set(userId, store)
+      return store
+    })
+    opening.set(userId, open)
+  }
+  return open
+}
+
+/** Waits for the database only if it wasn't opened before the flip. */
+export function BodyStoreProvider({ userId, children }: { userId: string; children: ReactNode }) {
+  const store = stores.get(userId) ?? use(openBodyStore(userId))
+  return <Context key={userId} value={store}>
     {(import.meta.env.VITE_BODY_API_URL || import.meta.env.VITE_BODY_AI_URL) &&
       <Suspense fallback={null}><CloudSession userId={userId} /></Suspense>}
     {children}
   </Context>
-}
-
-export function BodyStoreProvider({ userId, children }: { userId: string; children: ReactNode }) {
-  return <AccountStore key={userId} userId={userId}>{children}</AccountStore>
 }
 
 export function useStore(): BodyStore {

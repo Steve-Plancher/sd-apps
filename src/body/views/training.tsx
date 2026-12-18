@@ -2,7 +2,7 @@ import { Check, ChevronRight, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { RoutineEditor } from '@/body/components/training/routine-editor'
 import { card, focus, primary, quiet } from '@/body/components/training/styles'
-import { saveVisitProgress } from '@/body/components/training/visit-progress'
+import { clearVisitProgress, saveVisitProgress } from '@/body/components/training/visit-progress'
 import { WorkoutVisit } from '@/body/components/training/workout-visit'
 import { STARTER } from '@/body/data/starter'
 import { activeRoutine, exerciseName, nextStep, openWorkout, planLabel, startWorkout, visitCounts } from '@/body/lib/training'
@@ -36,13 +36,14 @@ export function TrainingView({ id }: { id?: string }) {
 
   const { full, short } = visitCounts(workouts)
 
-  function start() {
-    if (openWorkout(store.latest('workout'))) return
-    const current = activeRoutine(store.latest('routine'))
+  async function start() {
+    if (openWorkout(await store.latest('workout'))) return
+    const current = activeRoutine(await store.latest('routine'))
     const visit = startWorkout(current, new Date())
     const id = newId()
-    if (!store.put('workout', id, visit)) return
+    // First, because the workout screen reads it the moment the visit is stored.
     saveVisitProgress(id, { step: nextStep(visit, []), skipped: [], routine: current })
+    if (!await store.put('workout', id, visit)) return clearVisitProgress(id)
     setFinished(null)
   }
 

@@ -47,8 +47,8 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
   if (!workout?.finishedAt) return <><BackLink workouts /><PageTitle title="Workout" /><p className={`${panel} p-4 text-ink-secondary`}>This workout is no longer in your history.</p></>
   const id = workout.id
 
-  function save(change: (current: Workout) => Workout | null, label: string): boolean {
-    const saved = store.update('workout', id, (current) => current?.finishedAt ? change(current) : null)
+  async function save(change: (current: Workout) => Workout | null, label: string): Promise<boolean> {
+    const saved = await store.update('workout', id, (current) => current?.finishedAt ? change(current) : null)
     setAnnouncement(saved ? `${label} saved.` : 'The change could not be saved on this device.')
     return saved
   }
@@ -59,18 +59,18 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
       : null, `Set ${setNumber} ${label}`)
   }
 
-  function saveDate() {
+  async function saveDate() {
     if (draftDate === null) return
     if (!workoutDateIsValid(draftDate, today)) {
       setDateError('Enter a workout date on or before today.')
       return
     }
-    if (draftDate === workout?.date || save((current) => ({ ...current, date: draftDate }), 'Date')) setDraftDate(null)
+    if (draftDate === workout?.date || await save((current) => ({ ...current, date: draftDate }), 'Date')) setDraftDate(null)
   }
 
-  function remove() {
+  async function remove() {
     if (!window.confirm('Delete this workout and its logged sets?')) return
-    if (store.remove('workout', id)) window.location.hash = bodyHrefTo('progress', 'workouts')
+    if (await store.remove('workout', id)) window.location.hash = bodyHrefTo('progress', 'workouts')
     else if (store.error) setAnnouncement('The workout could not be deleted from this device.')
   }
 
@@ -80,7 +80,7 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
     <p className="mb-3 text-[14px] text-ink-secondary">Changes save when you leave a field.</p>
     <div className={`${panel} grid gap-3 p-4 sm:grid-cols-3`}>
       <label className="grid min-w-0 content-start gap-1 text-[14px] font-semibold text-ink-secondary">Workout date
-        <input type="date" max={today} value={draftDate ?? workout.date} className={input} onBlur={saveDate}
+        <input type="date" max={today} value={draftDate ?? workout.date} className={input} onBlur={() => void saveDate()}
           onChange={(e) => { setDraftDate(e.target.value); setDateError('') }} aria-invalid={!!dateError} aria-describedby={dateError ? dateErrorId : undefined}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
         <span id={dateErrorId} role="status">{dateError}</span>
@@ -88,13 +88,13 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
       <label className="grid content-start gap-1 text-[14px] font-semibold text-ink-secondary">Visit type
         <select className={input} value={workout.kind} onChange={(e) => {
           const kind = e.target.value as Workout['kind']
-          save((current) => ({ ...current, kind }), 'Visit type')
+          void save((current) => ({ ...current, kind }), 'Visit type')
         }}><option value="full">Full</option><option value="short">Short</option></select>
       </label>
       <label className="grid content-start gap-1 text-[14px] font-semibold text-ink-secondary">How it felt
         <select className={input} value={workout.feel ?? ''} onChange={(e) => {
           const feel = (e.target.value || null) as Workout['feel']
-          save((current) => ({ ...current, feel }), 'Workout feel')
+          void save((current) => ({ ...current, feel }), 'Workout feel')
         }}><option value="">Unrecorded</option>{Object.entries(FEEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       </label>
     </div>
@@ -106,24 +106,24 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
         <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-4">
           <NumberField kind="weight" label="Weight" value={set.weight} save={(weight) => updateSet(set.id, { weight }, 'weight', i + 1)} />
           <label className="grid gap-1 text-[14px] font-semibold text-ink-secondary">Weight unit
-            <select value={set.unit} className={input} onChange={(e) => updateSet(set.id, { unit: e.target.value as LoggedSet['unit'] }, 'weight unit', i + 1)}>
+            <select value={set.unit} className={input} onChange={(e) => void updateSet(set.id, { unit: e.target.value as LoggedSet['unit'] }, 'weight unit', i + 1)}>
               <option value="lb">lb</option><option value="kg">kg</option>
             </select>
           </label>
-          <NumberField kind="reps" label="Reps" value={set.reps} save={(reps) => reps != null && updateSet(set.id, { reps }, 'reps', i + 1)} />
+          <NumberField kind="reps" label="Reps" value={set.reps} save={async (reps) => reps != null && await updateSet(set.id, { reps }, 'reps', i + 1)} />
           <NumberField kind="repsLeft" label="Reps left" value={set.repsLeft} save={(repsLeft) => updateSet(set.id, { repsLeft }, 'reps left', i + 1)} />
         </div>
       </fieldset>)}
     </div>
     <p role="status" className="sr-only">{announcement}</p>
-    <button type="button" className={`${button} mt-5 text-critical`} onClick={remove}>
+    <button type="button" className={`${button} mt-5 text-critical`} onClick={() => void remove()}>
       <Trash2 size={17} aria-hidden="true" /> Delete workout
     </button>
   </>
 }
 
 function NumberField({ kind, label, value, save }: {
-  kind: 'weight' | 'reps' | 'repsLeft'; label: string; value: number | null; save: (value: number | null) => boolean
+  kind: 'weight' | 'reps' | 'repsLeft'; label: string; value: number | null; save: (value: number | null) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -132,11 +132,11 @@ function NumberField({ kind, label, value, save }: {
     <input className={input} inputMode={kind === 'weight' ? 'decimal' : 'numeric'} value={draft ?? value ?? ''}
       onChange={(e) => { setDraft(e.target.value); setError('') }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
       aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
-      onBlur={() => {
+      onBlur={async () => {
         if (draft === null) return
         const parsed = parseSetNumber(draft, kind)
         if (parsed === undefined) setError(kind === 'repsLeft' ? 'Enter 0–5 or leave blank.' : kind === 'reps' ? 'Enter a whole number.' : 'Enter a weight or leave blank.')
-        else if (parsed === value || save(parsed)) setDraft(null)
+        else if (parsed === value || await save(parsed)) setDraft(null)
       }} />
     <span id={errorId} role="status">{error}</span>
   </label>

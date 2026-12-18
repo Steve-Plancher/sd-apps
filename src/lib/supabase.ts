@@ -1,4 +1,4 @@
-import { createClient, type SupportedStorage } from '@supabase/supabase-js'
+import { createClient, type Session, type SupportedStorage } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
@@ -78,3 +78,17 @@ export const supabase = createClient(url, key, {
     detectSessionInUrl: true,
   },
 })
+
+/**
+ * The sign-in kept on this device, even if it has expired. Only for opening the app
+ * with no connection: it shows what is already stored here, and the server still
+ * refuses an expired sign-in.
+ */
+export function storedSession(): Session | null {
+  try {
+    const saved = JSON.parse(sessionStore.getItem(`sb-${new URL(url!).hostname.split('.')[0]}-auth-token`) as string) as Session | null
+    return saved?.user?.id && saved.access_token ? saved : null
+  } catch {
+    return null
+  }
+}

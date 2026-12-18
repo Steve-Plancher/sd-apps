@@ -3,6 +3,7 @@ import { EXERCISE_BY_ID } from '@/body/data/exercises'
 import { Sheet } from '@/body/components/exercise-media'
 import { exerciseName, initialSet, nextStep, offersSecondSet, prefill, stepName, toFull, toShort, visitSteps, type SetValues } from '@/body/lib/training'
 import { dayKey } from '@/body/lib/week'
+import { SectionIn } from '@/body/motion'
 import { newId, useStore } from '@/body/store'
 import type { LoggedSet, Rec, Routine, WeightUnit, Workout } from '@/body/types'
 import { PageTitle } from '@/components/layout/app-shell'
@@ -48,9 +49,9 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
 
   useEffect(() => { heading.current?.focus() }, [step, workout.kind])
 
-  function write(change: (current: Workout) => Workout | null): Workout | null {
+  async function write(change: (current: Workout) => Workout | null): Promise<Workout | null> {
     let updated: Workout | null = null
-    const saved = store.update('workout', workout.id, (current) => {
+    const saved = await store.update('workout', workout.id, (current) => {
       if (!current || current.finishedAt) return null
       updated = change(current)
       return updated
@@ -75,8 +76,8 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
     go(nextStep(workout, skipped, step), skipped)
   }
 
-  function log(exerciseId: string, values: SetValues, moveOn: boolean) {
-    const updated = write((current) => {
+  async function log(exerciseId: string, values: SetValues, moveOn: boolean) {
+    const updated = await write((current) => {
       if (current.date < dayKey() || !current.items.some((row) => row.exerciseId === exerciseId)) return null
       const count = current.sets.filter((set) => set.exerciseId === exerciseId).length
       if (moveOn && (count !== sets.length || current.kind !== workout.kind)) return null
@@ -90,8 +91,8 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
     if (!moveOn) setSetDialog(null)
   }
 
-  function changeSet(set: LoggedSet, values?: SetValues) {
-    const updated = write((current) => {
+  async function changeSet(set: LoggedSet, values?: SetValues) {
+    const updated = await write((current) => {
       if (!current.sets.some((row) => row.id === set.id)) return null
       const sets = values ? current.sets.map((row) => row.id === set.id ? { ...row, ...values } : row)
         : current.sets.filter((row) => row.id !== set.id)
@@ -103,24 +104,24 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
     if (!stale && !values && steps.includes(set.exerciseId)) go(set.exerciseId)
   }
 
-  function switchPlan() {
-    const updated = write((current) => {
+  async function switchPlan() {
+    const updated = await write((current) => {
       if (current.kind !== workout.kind || current.date < dayKey()) return null
       return current.kind === 'full' ? toShort(current, progress.routine) : toFull(current, progress.routine)
     })
     if (updated) go(nextStep(updated, progress.skipped))
   }
 
-  function finish() {
-    const updated = write((current) => current.warmupDone || current.sets.length
+  async function finish() {
+    const updated = await write((current) => current.warmupDone || current.sets.length
       ? { ...current, finishedAt: new Date().toISOString() } : null)
     if (!updated) return
     clearVisitProgress(workout.id)
     onFinish(updated.kind)
   }
 
-  function discardVisit() {
-    if (!store.remove('workout', workout.id, (current) => !current.finishedAt)) return
+  async function discardVisit() {
+    if (!await store.remove('workout', workout.id, (current) => !current.finishedAt)) return
     clearVisitProgress(workout.id)
     setDiscard(false)
   }
@@ -138,7 +139,7 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
         )} />
       </div>
       <div className="space-y-3">
-        <section key={step} className={`${card} page-in p-4 sm:p-6`}>
+        <SectionIn key={step} className={`${card} p-4 sm:p-6`}>
           <p className="text-[14px] font-semibold text-ink-muted">
             {workout.kind === 'short' ? 'Short visit' : 'Full visit'}
             {!stale && step !== 'finish' && ` · Step ${steps.indexOf(step) + 1} of ${steps.length - 1}`}
@@ -149,8 +150,8 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
           {step === 'warmup' && (
             <>
               <p className="mt-2 text-[16px] text-ink-secondary">Walk or bike at an easy pace for {workout.warmupMinutes} {workout.warmupMinutes === 1 ? 'minute' : 'minutes'}.</p>
-              <button type="button" className={`${primary} mt-5`} onClick={() => {
-                const updated = workout.warmupDone ? workout : write((current) =>
+              <button type="button" className={`${primary} mt-5`} onClick={async () => {
+                const updated = workout.warmupDone ? workout : await write((current) =>
                   current.date < dayKey() ? null : { ...current, warmupDone: true })
                 if (updated) advance(updated)
               }}>{workout.warmupDone ? 'Next step' : 'Done'}</button>
@@ -192,7 +193,7 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
           {!stale && latest && step !== 'finish' && latest.exerciseId !== step && (
             <button type="button" onClick={() => changeSet(latest)} className={`${quiet} mt-1`}>Undo last set</button>
           )}
-        </section>
+        </SectionIn>
         {!stale && <StepPicker workout={workout} step={step} skipped={progress.skipped}
           onJump={(to) => go(to, progress.skipped.filter((id) => id !== to))} />}
         <div className="flex flex-wrap gap-1">

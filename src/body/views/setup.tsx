@@ -107,7 +107,7 @@ export function SetupView({ userId }: { userId: string }) {
     )
   }
 
-  function next(event: FormEvent<HTMLFormElement>) {
+  async function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const invalidStep = STEPS.findIndex((_, index) => index <= step && stepError(draft, index))
     if (invalidStep >= 0) {
@@ -130,16 +130,15 @@ export function SetupView({ userId }: { userId: string }) {
     for (const site of SITES) {
       const field = measurements[site]
       if (!field || !positive(decimal(field.value))) continue
-      store.put('reading', attempt.ids[site], {
+      const saved = await store.put('reading', attempt.ids[site], {
         site, value: decimal(field.value), date: attempt.date, unit: field.unit,
       })
-      if (store.error) {
+      if (!saved) {
         setError('Your setup could not be saved on this device. Free some space, then try again.')
         return
       }
     }
-    store.put('profile', 'profile', { ...profileAnswers(profile), completedAt: now.toISOString() })
-    if (store.error) {
+    if (!await store.put('profile', 'profile', { ...profileAnswers(profile), completedAt: now.toISOString() })) {
       setError('Your setup could not be saved on this device. Free some space, then try again.')
       return
     }
@@ -162,7 +161,7 @@ export function SetupView({ userId }: { userId: string }) {
           className="mt-1 block h-2 w-full overflow-hidden rounded-full border-0 bg-surface-2 [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-surface-2 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent" />
       </div>
 
-      <form className={panel} onSubmit={next} noValidate>
+      <form className={panel} onSubmit={(event) => void next(event)} noValidate>
         <h2 ref={title} tabIndex={-1} className="mb-4 outline-none text-[22px] font-bold tracking-tight text-ink">
           {STEPS[step].title}
         </h2>

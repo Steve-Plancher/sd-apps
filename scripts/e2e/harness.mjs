@@ -41,12 +41,22 @@ export const PROFILE = {
 const store = (kind) => `sdbt:${SESSION.user.id}:${kind}`
 /** Stored records of one kind, newest data as the app saved it. */
 export const saved = (page, kind) =>
-  page.evaluate((k) => Object.values(JSON.parse(localStorage.getItem(k) ?? '{}')).filter((r) => !r.deleted).map((r) => r.data), store(kind))
+  page.evaluate(([name, kind]) => new Promise((ok, no) => {
+    const open = indexedDB.open(name)
+    open.onerror = () => no(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const all = db.transaction('records').objectStore('records').getAll()
+      all.onerror = () => no(all.error)
+      all.onsuccess = () => { db.close(); ok(all.result.filter((r) => r.kind === kind && !r.deleted).map((r) => r.data)) }
+    }
+  }), [`sdbt:${SESSION.user.id}`, kind])
 
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } }
 export const CREAM = 'rgb(251, 241, 230)'
 export const GREENISH = 'rgb(247, 249, 246)'
 
+/** `records` go into localStorage, where the older version kept them, so every test starts with the copy. */
 /** A fresh signed-in (by default) page; every request outside this machine is refused and reported. */
 export async function open(hash = '', { size = 'phone', signedIn = true, setup = true, records = {}, theme, ...options } = {}) {
   const context = await browser.newContext({ viewport: SIZES[size], hasTouch: size === 'phone', colorScheme: 'light', ...options })

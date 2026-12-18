@@ -71,8 +71,8 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
   const nameId = useId()
   const plan = version === 'full' ? routine : routine.short
 
-  function save(change: (current: Routine) => Routine | null, message?: string) {
-    const saved = store.update('routine', routine.id, (current) => change(current ?? routine))
+  async function save(change: (current: Routine) => Routine | null, message?: string) {
+    const saved = await store.update('routine', routine.id, (current) => change(current ?? routine))
     if (saved && message) setStatus(message)
     else if (!saved && !store.error) setStatus('This plan changed in another tab. Try the edit again.')
     return saved
@@ -93,12 +93,12 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
     const item = items[index]
     items[index] = items[to]
     items[to] = item
-    changePlan({ items }, `${exerciseName(item.exerciseId)} moved to position ${to + 1}.`)
+    void changePlan({ items }, `${exerciseName(item.exerciseId)} moved to position ${to + 1}.`)
   }
 
   function updateItem(index: number, field: 'sets' | 'reps', value: number) {
     if (value === plan.items[index][field]) return
-    changePlan({ items: plan.items.map((item, i) => i === index ? { ...item, [field]: value } : item) })
+    void changePlan({ items: plan.items.map((item, i) => i === index ? { ...item, [field]: value } : item) })
   }
 
   return (
@@ -114,7 +114,7 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
                 const text = event.target.value
                 setNameDraft(text)
                 const name = text.trim()
-                if (name && name !== routine.name) save((current) => ({ ...current, name, source: 'custom' }))
+                if (name && name !== routine.name) void save((current) => ({ ...current, name, source: 'custom' }))
               }} />
           </div>
           <div role="group" aria-label="Plan version" className="grid grid-cols-2 gap-2">
@@ -128,7 +128,7 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
           <div className="max-w-52">
             <PlanNumber key={version} label="Warm-up minutes" value={plan.warmupMinutes} min={0}
               onChange={(warmupMinutes) => {
-                if (warmupMinutes !== plan.warmupMinutes) changePlan({ warmupMinutes })
+                if (warmupMinutes !== plan.warmupMinutes) void changePlan({ warmupMinutes })
               }} />
           </div>
         </section>
@@ -147,7 +147,7 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
                       <button type="button" className={`${quiet} w-11 px-0`} disabled={index === plan.items.length - 1}
                         aria-label={`Move ${name} down`} onClick={() => move(index, 1)}><ArrowDown size={18} aria-hidden="true" /></button>
                       <button type="button" className={`${quiet} w-11 px-0 text-ink-secondary`} disabled={plan.items.length === 1}
-                        aria-label={`Remove ${name}`} onClick={() => changePlan({ items: plan.items.filter((_, i) => i !== index) }, `${name} removed.`)}>
+                        aria-label={`Remove ${name}`} onClick={() => void changePlan({ items: plan.items.filter((_, i) => i !== index) }, `${name} removed.`)}>
                         <Trash2 size={17} aria-hidden="true" />
                       </button>
                     </div>
@@ -169,15 +169,15 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
       </div>
       <p className="sr-only" role="status">{status}</p>
       {dialog === 'add' && (
-        <ExerciseSearch items={plan.items} onClose={() => setDialog(null)} onChoose={(exerciseId) => {
-          if (changePlan({ items: [...plan.items, { exerciseId, sets: 1, reps: 8 }] }, `${exerciseName(exerciseId)} added.`)) setDialog(null)
+        <ExerciseSearch items={plan.items} onClose={() => setDialog(null)} onChoose={async (exerciseId) => {
+          if (await changePlan({ items: [...plan.items, { exerciseId, sets: 1, reps: 8 }] }, `${exerciseName(exerciseId)} added.`)) setDialog(null)
         }} />
       )}
       {dialog === 'restore' && (
         <Sheet title="Restore the starter plan?" onClose={() => setDialog(null)}>
           <p className="mb-4 text-[15px] text-ink-secondary">This resets the name, warm-up and exercises for both versions.</p>
-          <button type="button" className={primary} onClick={() => {
-            if (save(() => STARTER, 'Starter plan restored.')) setDialog(null)
+          <button type="button" className={primary} onClick={async () => {
+            if (await save(() => STARTER, 'Starter plan restored.')) setDialog(null)
           }}>Restore starter plan</button>
           <button type="button" className={`${quiet} mt-1 w-full`} onClick={() => setDialog(null)}>Cancel</button>
         </Sheet>

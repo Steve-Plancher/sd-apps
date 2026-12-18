@@ -81,8 +81,8 @@ export function NutritionView({ id: _id }: { id?: string }) {
     setNotice('')
   }
 
-  function finish(message: string) {
-    if (store.error) { setNotice(''); return false }
+  function finish(saved: boolean, message: string) {
+    if (!saved) { setNotice(''); return false }
     setDialog(null)
     setNotice(message)
     return true
@@ -130,15 +130,15 @@ export function NutritionView({ id: _id }: { id?: string }) {
             }}
           />
           <SavedMeals meals={ranked} onManage={(meal) => setDialog({ kind: 'manage', meal })}
-            onLog={(meal) => {
+            onLog={async (meal) => {
               const items = mealFoods(meal.items)
               if (!items.length) { setNotice('This saved meal has no foods to log.'); return }
               const date = logDay()
               const retry = failedLog.current
               const mealId = retry?.savedId === meal.id && retry.date === date ? retry.mealId : newId()
-              store.put('meal', mealId, { name: meal.name, items, source: 'saved', date, at: new Date().toISOString() })
-              failedLog.current = store.error ? { savedId: meal.id, date, mealId } : null
-              setNotice(store.error ? '' : `${meal.name} logged.`)
+              const logged = await store.put('meal', mealId, { name: meal.name, items, source: 'saved', date, at: new Date().toISOString() })
+              failedLog.current = !logged ? { savedId: meal.id, date, mealId } : null
+              setNotice(logged ? `${meal.name} logged.` : '')
             }}
           />
         </div>
@@ -162,15 +162,15 @@ export function NutritionView({ id: _id }: { id?: string }) {
           notice={dialog.at ? '' : captureNotice}
           day={dialog.date === today ? undefined : dialog.date}
           onClose={() => { setCaptureNotice(''); setDialog(null) }}
-          onSave={(draft) => {
+          onSave={async (draft) => {
             if (dialog.updatedAt) {
               const current = store.all('meal').find(({ id }) => id === dialog.id)
               if (current?.updatedAt !== dialog.updatedAt) return 'This meal changed while it was open. Reopen it to make your edits.'
             }
-            store.put('meal', dialog.id, {
+            const stored = await store.put('meal', dialog.id, {
               ...draft, date: dialog.date, at: dialog.at ?? new Date().toISOString(),
             })
-            if (!finish(dialog.at ? 'Meal updated.' : 'Meal logged.')) {
+            if (!finish(stored, dialog.at ? 'Meal updated.' : 'Meal logged.')) {
               if (dialog.updatedAt) {
                 const attempted = store.all('meal').find(({ id }) => id === dialog.id)
                 if (attempted) setDialog({ ...dialog, updatedAt: attempted.updatedAt })
@@ -186,19 +186,19 @@ export function NutritionView({ id: _id }: { id?: string }) {
       )}
 
       {dialog?.kind === 'save' && (
-        <MealNameSheet title="Save for later" name={dialog.meal.name} onClose={() => setDialog(null)} onSave={(name) => {
-          store.put('savedMeal', dialog.id, { name, items: dialog.meal.items })
-          return finish(`${name} saved for later.`)
+        <MealNameSheet title="Save for later" name={dialog.meal.name} onClose={() => setDialog(null)} onSave={async (name) => {
+          const stored = await store.put('savedMeal', dialog.id, { name, items: dialog.meal.items })
+          return finish(stored, `${name} saved for later.`)
         }} />
       )}
 
       {dialog?.kind === 'manage' && (
         <MealNameSheet title="Manage saved meal" name={dialog.meal.name} onClose={() => setDialog(null)}
-          onSave={(name) => {
+          onSave={async (name) => {
             const current = store.all('savedMeal').find(({ id }) => id === dialog.meal.id)
-            if (!current) return finish('This saved meal was already removed.')
-            store.put('savedMeal', current.id, { ...current, name })
-            return finish('Saved meal renamed.')
+            if (!current) return finish(true, 'This saved meal was already removed.')
+            const stored = await store.put('savedMeal', current.id, { ...current, name })
+            return finish(stored, 'Saved meal renamed.')
           }}
           onRemove={() => setDialog({ kind: 'remove', meal: dialog.meal })}
         />
@@ -206,9 +206,9 @@ export function NutritionView({ id: _id }: { id?: string }) {
 
       {(dialog?.kind === 'delete' || dialog?.kind === 'remove') && (
         <RemoveMealSheet name={dialog.meal.name} saved={dialog.kind === 'remove'} onClose={() => setDialog(null)}
-          onRemove={() => {
-            store.remove(dialog.kind === 'remove' ? 'savedMeal' : 'meal', dialog.meal.id)
-            return finish(dialog.kind === 'remove' ? 'Saved meal removed.' : 'Meal deleted.')
+          onRemove={async () => {
+            const removed = await store.remove(dialog.kind === 'remove' ? 'savedMeal' : 'meal', dialog.meal.id)
+            return finish(removed, dialog.kind === 'remove' ? 'Saved meal removed.' : 'Meal deleted.')
           }}
         />
       )}
