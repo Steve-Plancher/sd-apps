@@ -1,7 +1,8 @@
+import { EXERCISE_BY_ID } from '@/body/data/exercises'
 import { STARTER, STARTER_ID } from '@/body/data/starter'
-import { convertWeight } from '@/body/lib/units'
+import { convertWeight, tidy } from '@/body/lib/units'
 import { dayKey, weekStart } from '@/body/lib/week'
-import type { LoggedSet, Rec, Routine, WeightUnit, Workout } from '@/body/types'
+import type { LoggedSet, Rec, Routine, RoutineItem, WeightUnit, Workout } from '@/body/types'
 import type { DayKey } from '@/lib/dates'
 
 export function openWorkout(workouts: readonly Rec<'workout'>[]): Rec<'workout'> | null {
@@ -81,10 +82,13 @@ export function prefill(
 }
 
 export function offersSecondSet(workouts: readonly Rec<'workout'>[], now: Date): boolean {
-  const finished = workouts.filter((workout) => workout.finishedAt && workout.date <= dayKey(now))
+  const today = dayKey(now)
+  const finished = workouts.filter((workout) => workout.finishedAt && workout.date <= today)
   const first = finished.reduce<DayKey | null>((date, visit) => date === null || visit.date < date ? visit.date : date, null)
-  if (!first || weekStart(first) >= weekStart(dayKey(now))) return false
-  const firstWeek = finished.filter((visit) => weekStart(visit.date) === weekStart(first))
+  if (!first) return false
+  const firstMonday = weekStart(first)
+  if (firstMonday >= weekStart(today)) return false
+  const firstWeek = finished.filter((visit) => weekStart(visit.date) === firstMonday)
   return firstWeek.some((visit) => visit.feel === 'good') && !firstWeek.some((visit) => visit.feel === 'rough')
 }
 
@@ -130,4 +134,30 @@ export function weightStep(stepLb: number, unit: WeightUnit): number {
   return [1, 2, 2.5, 5].reduce((best, step) =>
     Math.abs(step - converted) < Math.abs(best - converted) ? step : best,
   )
+}
+
+export const exerciseName = (id: string) => EXERCISE_BY_ID[id]?.name ?? id.replaceAll('-', ' ')
+
+export const planLabel = ({ sets, reps }: RoutineItem) => `${sets} ${sets === 1 ? 'set' : 'sets'} of ${reps}`
+
+export function setLabel(set: LoggedSet) {
+  const weight = set.weight === null ? `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}` : `${tidy(set.weight)} ${set.unit} × ${set.reps}`
+  return set.repsLeft === null ? weight : `${weight}, ${set.repsLeft === 5 ? '5+' : set.repsLeft} left`
+}
+
+export function stepName(step: string) {
+  if (step === 'warmup') return 'Warm-up'
+  if (step === 'finish') return 'Visit summary'
+  return exerciseName(step)
+}
+
+export type SetValues = Pick<LoggedSet, 'weight' | 'unit' | 'reps' | 'repsLeft'>
+
+export function initialSet(item: RoutineItem, previous: LoggedSet | undefined, defaults: ReturnType<typeof prefill>, unit: WeightUnit): SetValues {
+  let weight = defaults.weight === null ? null : Number(tidy(defaults.weight))
+  if (previous) {
+    weight = previous.weight
+    if (weight !== null && previous.unit !== unit) weight = Number(tidy(convertWeight(weight, previous.unit, unit)))
+  }
+  return { unit, weight, reps: previous?.reps ?? defaults.reps ?? item.reps, repsLeft: null }
 }

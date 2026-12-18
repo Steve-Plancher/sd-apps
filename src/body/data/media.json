@@ -1,0 +1,229 @@
+{
+ "leg-press": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "chest-press": {
+  "type": "video",
+  "author": "gustavo5",
+  "license": "CC BY-SA 4.0"
+ },
+ "cable-row": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "seated-leg-curl": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "lat-pulldown": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "shoulder-press": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "leg-extension": {
+  "type": "images",
+  "count": 2,
+  "author": "Franpol, gustavo5",
+  "license": "CC BY-SA 4.0"
+ },
+ "lying-leg-curl": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "machine-row": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "hip-abduction": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "hip-adduction": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "seated-calf-raise": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "standing-calf-raise": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "hack-squat": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "incline-machine-press": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "pec-deck": {
+  "type": "images",
+  "count": 2,
+  "author": "Everkinetic",
+  "license": "CC BY-SA 3.0"
+ },
+ "rear-delt-machine": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "lateral-raise-machine": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "assisted-pull-up": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "cable-fly": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "triceps-pushdown": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "cable-curl": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "face-pull": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "straight-arm-pulldown": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "pallof-press": {
+  "type": "images",
+  "count": 1,
+  "author": "prevail90",
+  "license": "CC BY-SA 4.0"
+ },
+ "overhead-cable-extension": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "dumbbell-bench": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "incline-dumbbell-press": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "one-arm-row": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "dumbbell-shoulder-press": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "lateral-raise": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "dumbbell-curl": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "hammer-curl": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "goblet-squat": {
+  "type": "images",
+  "count": 2,
+  "author": "philip",
+  "license": "CC BY-SA 4.0"
+ },
+ "split-squat": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "walking-lunge": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "romanian-deadlift": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "hip-thrust": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "squat": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "bench-press": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "deadlift": {
+  "type": "video",
+  "author": "Goulart",
+  "license": "CC BY-SA 4.0"
+ },
+ "back-extension": {
+  "type": "images",
+  "count": 1,
+  "author": "gustavo5",
+  "license": "CC BY-SA 4.0"
+ },
+ "plank": {
+  "type": "images",
+  "count": 2,
+  "author": "utkb",
+  "license": "CC BY-SA 4.0"
+ },
+ "crunch": {
+  "type": "images",
+  "count": 2,
+  "author": "Everkinetic",
+  "license": "CC BY-SA 3.0"
+ }
+}

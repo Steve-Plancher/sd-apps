@@ -10,6 +10,7 @@ Read first: `CLAUDE.md`, `docs/superpowers/specs/2026-12-17-sdbt-design.md`, `sr
 
 - Write only the files your brief lists. If a shared file needs a change, say so in the handback.
 - Never import from `@/hooks/use-brain`, `@/hooks/use-settings`, `@/lib/api` or `@/lib/supabase`.
+- Never launch a browser (Chromium, Playwright): the sandbox makes it crash. The main session tests in browsers.
 - Never open `.env.local`, start the dev server, use the network, or run git commands that write.
 - No new packages. Recharts, lucide-react and date-fns are installed. Recharts marks use
   `isAnimationActive={false}`; load Recharts views with `React.lazy`.
