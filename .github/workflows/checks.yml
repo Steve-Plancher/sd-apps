@@ -35,6 +35,7 @@ jobs:
       - run: npm run test:recurrence
       - run: npm run test:workspace
       - run: npm run test:rings
+      - run: npm run test:install
       - run: npm run test:body
       - run: npm run test:brain-db
       - run: npm audit --omit=dev --audit-level=high

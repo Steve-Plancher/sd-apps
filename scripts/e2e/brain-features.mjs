@@ -1,5 +1,6 @@
 // [area, feature, start address, what to do (page, the server's tables), options]
 import { SMALL } from './fake-brain.mjs'
+import { passwords } from './fake-server.mjs'
 const d = (n = 0) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
 const b = (p, name) => p.getByRole('button', { name, exact: true })
 const see = (p, text) => p.getByText(text).first().waitFor()
@@ -94,5 +95,18 @@ export const FEATURES = [
     await p.evaluate(() => localStorage.removeItem('sb-127-auth-token')); await p.goto(`${base}/favicon.svg`); await p.goto(`${base}/${link}`)
     await p.getByRole('heading', { level: 1, name: 'Today' }).waitFor(); must(await token() === 'other', 'the link did not sign in')
   }],
+  ['Sign-in', 'an invite: nothing is used up by opening it, then a password, the tour and the app', '#/welcome/invite/good-1', async (p) => {
+    await see(p, 'Welcome to SD APPS'); must(!p.url().includes('good-1'), 'the code stayed in the address')
+    const f = p.getByLabel('New password'); await f.fill('short'); must(await b(p, 'Save password').isDisabled(), 'took a short password')
+    await f.fill('made-up-password'); await b(p, 'Save password').click(); await p.getByRole('heading', { name: 'Hi Alex' }).waitFor(); must(passwords.at(-1) === 'made-up-password', 'password not saved')
+    for (const h of ['SDSB, for your mind', 'SDBT, for your body', 'Put it on your phone']) { await b(p, 'Continue').click(); await p.getByRole('heading', { name: h }).waitFor() }
+    await b(p, 'Open SD APPS').click(); await p.getByRole('heading', { level: 1, name: 'Today' }).waitFor()
+  }, { signedIn: false }],
+  ['Sign-in', 'a link that has run out says so, and helps', '#/welcome/recovery/old', async (p) => {
+    await p.getByLabel('New password').fill('made-up-password'); await b(p, 'Save password').click(); await see(p, 'This link has run out.')
+    await b(p, 'Forgot password?').click(); await p.getByLabel('Email').fill('a@example.com'); await b(p, 'Send reset link').click(); await see(p, 'If that email has an account, a message is on its way.')
+  }, { signedIn: false, expect: /403/ }],
+  ['Sign-in', 'an invite never swaps out someone who is signed in', '#/welcome/invite/good-2', async (p) => { await see(p, /Signed in as test@example.com/); await b(p, 'Stay signed in').click(); await p.getByRole('heading', { level: 1, name: 'Today' }).waitFor() }],
+  ['Sign-in', 'Forgot password, from the sign-in page', '', async (p) => { await b(p, 'Forgot password?').click(); await p.getByRole('heading', { name: 'Forgot password' }).waitFor(); await b(p, 'Back').click(); await b(p, 'Sign in').waitFor() }, { signedIn: false }],
   ['Sign-in', 'password or email link, show the password, remember the device', '', async (p) => { await p.getByRole('tab', { name: 'Password' }).waitFor(); must(await b(p, 'Sign in').isDisabled(), 'waits'); await p.getByLabel('Email', { exact: true }).fill('a@example.com'); const f = p.getByLabel('Password', { exact: true }); await f.fill('made-up-pass'); await b(p, 'Show password').click(); must(await f.getAttribute('type') === 'text', 'not shown'); await p.getByText('Remember this device').click(); await p.getByRole('tab', { name: 'Email link' }).click(); await b(p, 'Email me a sign-in link').click(); await see(p, 'Check your email'); await b(p, 'Back').click(); await p.getByRole('tab', { name: 'Password' }).click(); await f.fill('made-up-pass'); await b(p, 'Sign in').click(); await p.getByRole('link', { name: 'Habits' }).locator('visible=true').waitFor() }, { signedIn: false }],
 ]

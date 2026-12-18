@@ -61,10 +61,10 @@ function SafariSteps() {
   return (
     <>
       <li><Instruction picture="share">In Safari, tap <strong className="text-ink">Share</strong>.</Instruction></li>
-      <li><Instruction picture="add">Tap <strong className="text-ink">Add to Home Screen</strong>.</Instruction></li>
+      <li><Instruction picture="add">Tap <strong className="text-ink">Add to Home Screen</strong>. Not there? You’re inside your mail app: tap the compass to open Safari first.</Instruction></li>
       <li>
         <Instruction picture="home">
-          <strong className="text-ink">Open SD APPS</strong> from your Home Screen. It keeps its own sign-in, so use your email and the password you just picked.
+          <strong className="text-ink">Open SDSB</strong> from your Home Screen. It keeps its own sign-in, so use your email and the password you just picked.
         </Instruction>
       </li>
     </>
@@ -117,7 +117,7 @@ export function InstallGuide() {
     case 'installed':
       return (
         <p className="flex min-h-28 items-center justify-center gap-2 rounded-[20px] bg-surface-2 p-4 text-[17px] font-semibold text-ink split:min-h-44">
-          <Check className="text-accent" size={22} aria-hidden="true" /> You're all set
+          <Check className="text-accent" size={22} aria-hidden="true" /> You’re all set
         </p>
       )
     case 'ios-safari':
