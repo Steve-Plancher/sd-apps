@@ -36,9 +36,12 @@ jobs:
       - run: npm run test:workspace
       - run: npm run test:rings
       - run: npm run test:body
+      - run: npm run test:brain-db
       - run: npm audit --omit=dev --audit-level=high
         if: ${{ !cancelled() }}
       - run: npm run check-public
+        if: ${{ !cancelled() }}
+      - run: npm run check-headers
         if: ${{ !cancelled() }}
       - run: npm run check-version
         if: ${{ !cancelled() }}
