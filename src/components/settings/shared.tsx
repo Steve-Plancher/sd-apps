@@ -1,6 +1,8 @@
 import { LogOut } from 'lucide-react'
+import { useState } from 'react'
 import { Segmented } from '@/components/ui/segmented'
 import type { ThemeMode } from '@/hooks/use-theme'
+import { savedAppIcon, setAppIcon, type AppIcon } from '@/lib/app-icon'
 import { APP_VERSION, buildDate, GIT_SHA, releaseUrl } from '@/lib/version'
 
 /* Settings pieces that Brain and Body both show. */
@@ -18,6 +20,31 @@ export function AppearancePicker({ mode, onMode }: { mode: ThemeMode; onMode: (m
         <Segmented kind="radios" label="Appearance" value={mode} options={APPEARANCES} onChange={onMode} />
       </div>
       <p className="mt-2 px-4 text-[13px] text-ink-muted">System follows your phone’s light or dark mode.</p>
+      <AppIconPicker />
+    </>
+  )
+}
+
+const ICONS = [
+  { value: 'light', label: 'Light icon', icon: <IconPicture src="/brand/icon-192.png" /> },
+  { value: 'dark', label: 'Dark icon', icon: <IconPicture src="/brand/icon-dark-192.png" /> },
+] as const
+
+function IconPicture({ src }: { src: string }) {
+  return <img src={src} alt="" width={32} height={32} className="size-8 rounded-lg" />
+}
+
+/** A phone copies the icon when the app is added to its Home Screen, so a later change needs adding it again. */
+function AppIconPicker() {
+  const [icon, setIcon] = useState<AppIcon>(savedAppIcon)
+  return (
+    <>
+      <div className="glass mt-3 rounded-[26px] p-1.5">
+        <Segmented kind="radios" label="App icon" value={icon} options={ICONS} onChange={(next) => { setIcon(next); setAppIcon(next) }} />
+      </div>
+      <p className="mt-2 px-4 text-[13px] text-ink-muted">
+        This changes the browser tab right away. For the Home Screen on iPhone, choose it here in Safari, then tap Share and Add to Home Screen.
+      </p>
     </>
   )
 }
