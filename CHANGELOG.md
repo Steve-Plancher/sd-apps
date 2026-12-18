@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.6.0 - 2026-12-18
+
 ### SDSB and SDBT
 
 - One home on GitHub for both apps: SD APPS, with guides, pictures, a licence and a security policy.
