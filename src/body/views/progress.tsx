@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronRight, ClipboardList, Dumbbell, Footprints, Moon, Percent, Ruler, Scale, Utensils } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { DoctorSummary } from '@/body/components/progress/doctor'
 import { WeeklyReview } from '@/body/components/progress/review'
 import { FatTrend, NutritionTrend, SleepTrend, StrengthTrend, TapeTrend, VisitBars, VisitsTrend, WeightTrend } from '@/body/components/progress/trends'
@@ -8,9 +8,9 @@ import { WorkoutDetail, WorkoutHistory } from '@/body/components/progress/workou
 import { reviewReady, welcomeBack } from '@/body/lib/coach'
 import { fatRange, progressData, sampleCount, strengthVisits, visitWeeks, type DateRange, type ProgressRecords } from '@/body/lib/progress'
 import { tidy } from '@/body/lib/units'
-import { addDays, ageOn, dayKey } from '@/body/lib/week'
+import { addDays, ageOn } from '@/body/lib/week'
 import { bodyHrefTo } from '@/body/router'
-import { useProfile, useRecords } from '@/body/store'
+import { subscribeToLocalTime, useLocalDay, useProfile, useRecords } from '@/body/store'
 import { PageTitle } from '@/components/layout/app-shell'
 
 const AREAS = {
@@ -26,7 +26,7 @@ export function ProgressView({ id }: { id?: string }) {
   const profile = useProfile()
   const records = useMemo(() => ({ workouts, readings, meals, sleep, profile }), [workouts, readings, meals, sleep, profile])
   const [range, setRange] = useState<DateRange>({ from: '', through: '' })
-  const today = dayKey()
+  const today = useLocalDay()
 
   if (id === 'workouts') return <WorkoutHistory workouts={workouts} range={range} setRange={setRange} today={today} />
   if (id?.startsWith('workout:')) {
@@ -35,21 +35,16 @@ export function ProgressView({ id }: { id?: string }) {
   }
   if (id === 'doctor') return <DoctorSummary records={records} today={today} />
   if (id && Object.hasOwn(AREAS, id)) return <ProgressTrend key={id} area={id as keyof typeof AREAS} records={records} today={today} />
-  return <ProgressOverview records={records} />
+  return <ProgressOverview records={records} today={today} />
 }
 
-function ProgressOverview({ records }: { records: ProgressRecords }) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      const next = new Date()
-      setNow((current) => dayKey(next) !== dayKey(current) || reviewReady(next).weekStart !== reviewReady(current).weekStart ? next : current)
-    }, 60_000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const today = dayKey(now)
+const currentReviewWeek = () => reviewReady(new Date()).weekStart
+
+function ProgressOverview({ records, today }: { records: ProgressRecords; today: string }) {
+  const reviewWeek = useSyncExternalStore(subscribeToLocalTime, currentReviewWeek)
+  const now = new Date()
   const { workouts, profile } = records
-  const data = useMemo(() => progressData(records, { from: '', through: today }), [records, today])
+  const data = useMemo(() => progressData(records, { from: '', through: today }, today), [records, today])
   const weeks = useMemo(() => visitWeeks(workouts, today), [workouts, today])
   const current = weeks.at(-1)!
   const visits = current.full + current.short
@@ -63,7 +58,7 @@ function ProgressOverview({ records }: { records: ProgressRecords }) {
 
   return <>
     <PageTitle title="Progress" />
-    <WeeklyReview workouts={workouts} profile={profile} now={now} />
+    <WeeklyReview key={reviewWeek} workouts={workouts} profile={profile} now={now} />
     {recentVisit && welcomeBack(workouts, now) && <p className="mb-4 rounded-xl bg-surface-2 px-4 py-3 text-[15px] font-semibold text-ink">Welcome back. That visit counts.</p>}
     <a href={bodyHrefTo('progress', 'visits')} className={`${panel} ${focus} mb-4 block p-4 hover:border-border-strong sm:p-5`}>
       <div className="flex items-center gap-3">
@@ -82,7 +77,7 @@ function ProgressOverview({ records }: { records: ProgressRecords }) {
       <div className={`${panel} overflow-hidden`}><ProgressLink area="strength" title={AREAS.strength} icon={Dumbbell} detail={trained ? sampleCount(trained, 'exercise') + ' logged' : sparse} /></div>
       <div className={`${panel} overflow-hidden`}><ProgressLink area="weight" title={AREAS.weight} icon={Scale} detail={weight ? `Latest ${tidy(weight.value)} ${data.weightUnit}` : sparse} /></div>
       <div className={`${panel} overflow-hidden`}><ProgressLink area="tape" title={AREAS.tape} icon={Ruler} detail={tape ? `${sampleCount(tape, 'site')} measured` : sparse} /></div>
-      {(!profile || ageOn(profile.birthday, dayKey()) >= 18) && <div className={`${panel} overflow-hidden`}><ProgressLink area="body-fat" title={AREAS['body-fat']} icon={Percent} detail={fat ? fatRange(fat.low, fat.high) : sparse} /></div>}
+      {(!profile || ageOn(profile.birthday, today) >= 18) && <div className={`${panel} overflow-hidden`}><ProgressLink area="body-fat" title={AREAS['body-fat']} icon={Percent} detail={fat ? fatRange(fat.low, fat.high) : sparse} /></div>}
       <div className={`${panel} overflow-hidden`}><ProgressLink area="nutrition" title={AREAS.nutrition} icon={Utensils} detail={`${sampleCount(data.nutrition.length, 'day')} logged`} /></div>
       <div className={`${panel} overflow-hidden`}><ProgressLink area="sleep" title={AREAS.sleep} icon={Moon} detail={`${sampleCount(data.sleep.length, 'night')} logged`} /></div>
     </div>
@@ -94,7 +89,7 @@ function ProgressOverview({ records }: { records: ProgressRecords }) {
 }
 
 function ProgressTrend({ area, records, today }: { area: keyof typeof AREAS; records: ProgressRecords; today: string }) {
-  const data = useMemo(() => progressData(records, { from: '', through: today }), [records, today])
+  const data = useMemo(() => progressData(records, { from: '', through: today }, today), [records, today])
   const { workouts, profile } = records
   return <>
     <BackLink />

@@ -1,24 +1,48 @@
-import { bodyApiUrl } from '@/body/sync'
+import { useLayoutEffect } from 'react'
+import { bodyApiUrl, bodyRequest } from '@/body/sync'
 import type { Workout } from '@/body/types'
-import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/hooks/use-auth'
 
-/** The shared sign-in is the only thing Body takes from Brain's side. */
-export async function getToken(): Promise<string> {
-  const { data } = await supabase.auth.getSession()
-  if (!data.session) throw new Error('Sign in again to continue.')
-  return data.session.access_token
+let current: { userId: string; token: string | undefined } | undefined
+const listeners = new Set<() => void>()
+
+/** Use the app's shared sign-in state. The Body API has its own data client. */
+export function CloudSession({ userId }: { userId: string }) {
+  const session = useAuth()
+  const token = session?.user.id === userId ? session.access_token : undefined
+  const ready = session !== undefined
+  useLayoutEffect(() => {
+    if (ready) current = { userId, token }
+    for (const update of listeners) update()
+    return () => { current = undefined }
+  }, [userId, token, ready])
+  return null
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${bodyApiUrl}/${path}`, {
-    ...init, headers: { authorization: `Bearer ${await getToken()}`, 'content-type': 'application/json', ...init.headers },
-    signal: AbortSignal.timeout(20000),
-  })
-  if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? 'The server didn’t answer.')
-  const text = await res.text()
-  return (text ? JSON.parse(text) : null) as T
+export async function getToken(userId?: string, signal?: AbortSignal): Promise<string> {
+  if (!current && signal) {
+    signal.throwIfAborted()
+    await new Promise<void>((resolve, reject) => {
+      const done = () => {
+        listeners.delete(ready)
+        signal.removeEventListener('abort', aborted)
+      }
+      const ready = () => { if (current) { done(); resolve() } }
+      const aborted = () => { done(); reject(signal.reason) }
+      listeners.add(ready)
+      signal.addEventListener('abort', aborted, { once: true })
+    })
+  }
+  if (!current?.token || (userId && current.userId !== userId)) throw new Error('Sign in again to continue.')
+  return current.token
 }
-const rpc = <T,>(name: string, body: object) => call<T>(`rpc/${name}`, { method: 'POST', body: JSON.stringify(body) })
+
+function call<T>(path: string, init: RequestInit = {}, userId = current?.userId): Promise<T> {
+  if (!bodyApiUrl) return Promise.reject(new Error('Body sync is unavailable.'))
+  return bodyRequest<T>(`${bodyApiUrl}/${path}`, getToken, init, fetch, userId)
+}
+const rpc = <T,>(name: string, body: object, userId?: string) =>
+  call<T>(`rpc/${name}`, { method: 'POST', body: JSON.stringify(body) }, userId)
 const upsert = (table: string, body: object) =>
   call(table, { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(body) })
 
@@ -35,7 +59,12 @@ export type ReminderSettings = { timezone: string; morning: boolean; before: boo
 const VAPID = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined
 export const canPush = () => !!VAPID && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
-const thisDevice = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription()
+async function pushManager() {
+  const registration = await navigator.serviceWorker.getRegistration()
+  if (!registration?.active) throw new Error('Notifications are getting ready. Try again shortly.')
+  return registration.pushManager
+}
+const thisDevice = async () => (await pushManager()).getSubscription()
 const keyBytes = (key: string) => {
   const b64 = (key + '='.repeat((4 - (key.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
@@ -44,20 +73,28 @@ export const reminders = {
   get: async () => (await call<ReminderSettings[]>('reminder_settings?select=timezone,morning,before,review,tape'))[0] ?? null,
   save: (s: ReminderSettings) => upsert('reminder_settings', s),
   onHere: async () => {
-    const sub = canPush() ? await thisDevice() : null
-    return !!sub && (await call<unknown[]>(`push_subscriptions?select=endpoint&endpoint=eq.${encodeURIComponent(sub.endpoint)}`)).length > 0
+    const userId = current?.userId
+    const registration = canPush() ? await navigator.serviceWorker.getRegistration() : undefined
+    const sub = registration?.active ? await registration.pushManager.getSubscription() : null
+    return !!sub && (await call<unknown[]>(`push_subscriptions?select=endpoint&endpoint=eq.${encodeURIComponent(sub.endpoint)}`, {}, userId)).length > 0
   },
   /** Must run from a tap, because the browser asks for permission. */
   enable: async () => {
+    const userId = current?.userId
+    if (!userId) throw new Error('Sign in again to continue.')
     if ((await Notification.requestPermission()) !== 'granted') return false
-    const sub = (await thisDevice()) ?? (await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID!) }))
+    const manager = await pushManager()
+    const sub = (await manager.getSubscription()) ?? (await manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID!) }))
     const { keys } = sub.toJSON()
-    await upsert('push_subscriptions', { endpoint: sub.endpoint, p256dh: keys?.p256dh, auth: keys?.auth })
+    if (!keys?.p256dh || !keys.auth) throw new Error('The device could not create notification keys.')
+    await rpc('register_push_device', { p_endpoint: sub.endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth }, userId)
     return true
   },
   /** Forgets this device for Body only. The browser subscription stays, because Brain may use it. */
   disable: async () => {
+    const userId = current?.userId
+    if (!userId) throw new Error('Sign in again to continue.')
     const sub = await thisDevice()
-    if (sub) await call(`push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`, { method: 'DELETE' })
+    if (sub) await call(`push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`, { method: 'DELETE' }, userId)
   },
 }

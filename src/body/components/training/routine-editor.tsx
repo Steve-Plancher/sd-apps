@@ -71,13 +71,20 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
   const nameId = useId()
   const plan = version === 'full' ? routine : routine.short
 
-  function save(update: Partial<Routine>, message?: string) {
-    store.put('routine', routine.id, { ...routine, ...update })
-    if (!store.error && message) setStatus(message)
+  function save(change: (current: Routine) => Routine | null, message?: string) {
+    const saved = store.update('routine', routine.id, (current) => change(current ?? routine))
+    if (saved && message) setStatus(message)
+    else if (!saved && !store.error) setStatus('This plan changed in another tab. Try the edit again.')
+    return saved
   }
 
   function changePlan(update: Partial<Routine['short']>, message?: string) {
-    save(version === 'full' ? { ...update, source: 'custom' } : { short: { ...routine.short, ...update }, source: 'custom' }, message)
+    return save((current) => {
+      const activePlan = version === 'full' ? current : current.short
+      if (update.items && JSON.stringify(activePlan.items) !== JSON.stringify(plan.items)) return null
+      return version === 'full' ? { ...current, ...update, source: 'custom' }
+        : { ...current, short: { ...current.short, ...update }, source: 'custom' }
+    }, message)
   }
 
   function move(index: number, by: number) {
@@ -107,7 +114,7 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
                 const text = event.target.value
                 setNameDraft(text)
                 const name = text.trim()
-                if (name && name !== routine.name) save({ name, source: 'custom' })
+                if (name && name !== routine.name) save((current) => ({ ...current, name, source: 'custom' }))
               }} />
           </div>
           <div role="group" aria-label="Plan version" className="grid grid-cols-2 gap-2">
@@ -163,16 +170,14 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
       <p className="sr-only" role="status">{status}</p>
       {dialog === 'add' && (
         <ExerciseSearch items={plan.items} onClose={() => setDialog(null)} onChoose={(exerciseId) => {
-          changePlan({ items: [...plan.items, { exerciseId, sets: 1, reps: 8 }] }, `${exerciseName(exerciseId)} added.`)
-          setDialog(null)
+          if (changePlan({ items: [...plan.items, { exerciseId, sets: 1, reps: 8 }] }, `${exerciseName(exerciseId)} added.`)) setDialog(null)
         }} />
       )}
       {dialog === 'restore' && (
         <Sheet title="Restore the starter plan?" onClose={() => setDialog(null)}>
           <p className="mb-4 text-[15px] text-ink-secondary">This resets the name, warm-up and exercises for both versions.</p>
           <button type="button" className={primary} onClick={() => {
-            save(STARTER, 'Starter plan restored.')
-            setDialog(null)
+            if (save(() => STARTER, 'Starter plan restored.')) setDialog(null)
           }}>Restore starter plan</button>
           <button type="button" className={`${quiet} mt-1 w-full`} onClick={() => setDialog(null)}>Cancel</button>
         </Sheet>

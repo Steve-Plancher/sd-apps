@@ -10,7 +10,8 @@ export function readVisitProgress(id: string): VisitProgress | null {
     const raw = localStorage.getItem(key(id))
     if (!raw) return null
     const progress: VisitProgress = JSON.parse(raw)
-    return typeof progress.step === 'string' && Array.isArray(progress.skipped) && progress.routine ? progress : null
+    return typeof progress.step === 'string' && Array.isArray(progress.skipped) &&
+      Array.isArray(progress.routine?.items) && Array.isArray(progress.routine?.short?.items) ? progress : null
   } catch {
     return null
   }

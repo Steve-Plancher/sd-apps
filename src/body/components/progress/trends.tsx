@@ -139,9 +139,9 @@ export function SleepTrend({ data }: { data: Data }) {
         <option value="hours">Hours</option><option value="quality">Quality</option>
       </select>
     </label>
-    <TrendPanel label="Sleep trend" points={data.sleep.map((p) => ({ date: p.date, value: p[metric] }))} description={<>
+    <TrendPanel label="Sleep trend" points={stats.count >= 3 ? data.sleep.map((p) => ({ date: p.date, value: p[metric] ?? null })) : []} description={<>
       {stats.value == null ? sparse : `${tidy(stats.value)}${unit} on average`}
-      <span className="mt-1 block text-[14px] font-normal text-ink-secondary">{sampleCount(stats.count, 'night')} logged.{stats.count > 0 && stats.count < 3 ? ` ${sparse} for a trend.` : ''}</span>
-    </>} rows={data.sleep.map((p) => ({ date: p.date, value: `${tidy(p.hours)} h · ${p.quality}/5 quality` }))} />
+      <span className="mt-1 block text-[14px] font-normal text-ink-secondary">{sampleCount(stats.count, 'night')} with {metric} recorded.{stats.count > 0 && stats.count < 3 ? ` ${sparse} for a trend.` : ''}</span>
+    </>} rows={data.sleep.map((p) => ({ date: p.date, value: `${p.hours == null ? 'Hours missing' : `${tidy(p.hours)} h`} · ${p.quality == null ? 'Quality missing' : `${p.quality}/5 quality`}` }))} />
   </div>
 }
