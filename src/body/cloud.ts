@@ -98,3 +98,13 @@ export const reminders = {
     if (sub) await call(`push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`, { method: 'DELETE' }, userId)
   },
 }
+
+/** Detach with the shared sign-in even when the Body workspace is closed. */
+export function detachBodyPush(endpoint: string, token: string, signal: AbortSignal) {
+  if (!bodyApiUrl) return
+  return bodyRequest(
+    `${bodyApiUrl}/push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
+    async () => token,
+    { method: 'DELETE', signal },
+  )
+}

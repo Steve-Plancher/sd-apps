@@ -88,3 +88,7 @@ export async function sendTestPush(): Promise<{ devices: number; sent: number }>
   if (error) throw new Error(error.message)
   return data as { devices: number; sent: number }
 }
+
+export async function detachBrainPush(endpoint: string, userId: string, signal: AbortSignal) {
+  await supabase.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint).abortSignal(signal)
+}

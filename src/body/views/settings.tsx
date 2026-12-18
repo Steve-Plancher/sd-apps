@@ -10,7 +10,7 @@ import { PlanView } from '@/body/views/plan'
 import { PageTitle, SectionLabel } from '@/body/shell'
 import { AccountCard, AppearancePicker, VersionFooter } from '@/components/settings/shared'
 import type { ThemeMode } from '@/hooks/use-theme'
-import { supabase } from '@/lib/supabase'
+import { signOut } from '@/lib/sign-out'
 
 type Props = { id?: string; userId: string; email: string; mode: ThemeMode; onMode: (m: ThemeMode) => void; sync: SyncState }
 
@@ -44,7 +44,7 @@ export function BodySettingsView({ id, userId, email, mode, onMode, sync }: Prop
       <AppearancePicker app="body" mode={mode} onMode={onMode} />
 
       <SectionLabel>Account</SectionLabel>
-      <AccountCard email={email} onSignOut={() => void supabase.auth.signOut()} />
+      <AccountCard email={email} onSignOut={() => void signOut()} />
 
       <SectionLabel>About</SectionLabel>
       <div className={card}>
