@@ -6,6 +6,15 @@
 
 - One home on GitHub for both apps: SD APPS, with guides, pictures, a licence and a security policy.
 - Automatic checks run on every change, and a release only goes out when every version number agrees.
+- Stricter browser security rules on every page.
+- Signing out also stops reminders on that device.
+- A sign-in link can never replace the account that is already signed in.
+- Notifications only ever open screens inside the app.
+
+### SDBT
+
+- Restoring a backup checks every record first, and shows what will change before anything is saved.
+- Deleting something also removes its contents, not just the entry.
 
 ## v1.5.0 - 2026-12-18
 
