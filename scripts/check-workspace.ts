@@ -4,6 +4,7 @@ import { parseBodyRoute } from '@/body/router'
 import { pushPayload, pushTarget } from '@/lib/push-payload'
 import { parseRoute } from '@/lib/router'
 import { workspaceOf } from '@/lib/workspace'
+import './body/check-email-code'
 
 let failed = 0
 const check = (name: string, got: unknown, want: unknown) => {
@@ -18,6 +19,9 @@ check('sign-in link is Brain', workspaceOf('#access_token=abc'), 'brain')
 check('#/body is Body', workspaceOf('#/body'), 'body')
 check('#/body/training is Body', workspaceOf('#/body/training'), 'body')
 check('#/bodyguard is not Body', workspaceOf('#/bodyguard'), 'brain')
+check('invite and recovery links stay outside both workspaces',
+  ['#/welcome/invite/Test_code', '#/welcome/recovery', '#/welcome/unknown'].map(workspaceOf), ['welcome', 'welcome', 'welcome'])
+check('welcome links have no Brain tab', parseRoute('#/welcome/invite/Test_code'), null)
 check('#/body opens Home', parseBodyRoute('#/body'), { tab: 'home' })
 check('every Body tab', parseBodyRoute('#/body/nutrition'), { tab: 'nutrition' })
 check('Body tab with an id', parseBodyRoute('#/body/progress/abc'), { tab: 'progress', id: 'abc' })
