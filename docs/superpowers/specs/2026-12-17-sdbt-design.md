@@ -42,6 +42,8 @@ on a dark panel in both modes.
   - They show men only, so the line on the female 3D body covers women. **(my call)**
   - Steps are rewritten in plain words for measuring alone or with help.
   - Waist follows the body-fat formula: at the navel for men, at the narrowest point for women.
+- Tape measurements can be skipped until the 1st of next month. Every answer is kept on the device as it
+  is typed, even if setup is closed halfway.
 - Units are one choice: US (lb, ft, in) or metric (kg, cm).
 - **Sharing:** visits and workouts can be shared only when both people turn it on, using a code.
   Either can stop it at any time. Body data, food, sleep and reasons are never shared.
@@ -154,7 +156,7 @@ on a dark panel in both modes.
 - The server's firewall must allow this one new connection.
 
 **Reminders:** morning of a likely gym day and shortly before; the Sunday review; and the monthly
-tape reminder, repeated every three days until done. **(timing is my call)**
+tape reminder at 7:30 a.m., before eating, repeated every three days until done.
 
 ## 9. Approaches considered
 

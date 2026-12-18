@@ -2,7 +2,7 @@ import { EXERCISE_BY_ID, EXERCISES, exercisesFor } from '@/body/data/exercises'
 import media from '@/body/data/media.json'
 import { STARTER } from '@/body/data/starter'
 import { convertLength, convertWeight, tidy } from '@/body/lib/units'
-import { addDays, ageOn, weekStart } from '@/body/lib/week'
+import { addDays, ageOn, nextMonthStart, weekStart } from '@/body/lib/week'
 import { BodyStore } from '@/body/store'
 import { MUSCLES, type Muscle } from '@/body/types'
 import { check } from './check'
@@ -11,6 +11,7 @@ check('Sunday belongs to the week before', weekStart('2026-12-20'), '2026-12-14'
 check('Monday starts a week', weekStart('2026-12-21'), '2026-12-21')
 check('weeks cross the new year', weekStart('2027-01-02'), '2026-12-28')
 check('days cross a clock change', addDays('2026-10-31', 2), '2026-11-02')
+check('tape is next due on the 1st, across a year end', [nextMonthStart('2026-12-18'), nextMonthStart('2027-01-31')], ['2027-01-01', '2027-02-01'])
 check('age on the birthday itself', ageOn('1991-12-18', '2026-12-18'), 35)
 check('age the day before', ageOn('1991-12-19', '2026-12-18'), 34)
 check('an impossible date has no age', Number.isNaN(ageOn('2001-02-30', '2026-12-18')))

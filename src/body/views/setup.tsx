@@ -3,8 +3,8 @@ import { MeasurementField, panel, primary, secondary } from '@/body/components/m
 import {
   GoalFields, PersonalFields, SafetyFields, ScheduleFields,
 } from '@/body/components/measure/profile-fields'
-import { SITE_LABELS, decimal, personalError, positive, profileAnswers, profileDraft, scheduleError, type ProfileDraft } from '@/body/lib/measure'
-import { dayKey } from '@/body/lib/week'
+import { SITE_LABELS, dateLabel, decimal, personalError, positive, profileAnswers, profileDraft, scheduleError, type ProfileDraft } from '@/body/lib/measure'
+import { dayKey, nextMonthStart } from '@/body/lib/week'
 import { newId, useStore } from '@/body/store'
 import { TAPE_SITES, type Reading } from '@/body/types'
 import { PageTitle } from '@/components/layout/app-shell'
@@ -18,6 +18,8 @@ type Draft = {
   profile: ProfileDraft
   measurements: Measurements
   attempt?: Attempt
+  /** Tape measurements can wait until the 1st of next month. */
+  tapeLater?: boolean
 }
 const SITES = ['weight', ...TAPE_SITES] as const
 const STEPS = [
@@ -32,13 +34,14 @@ const STEPS = [
 
 function readDraft(key: string): Draft {
   try {
-    const raw = sessionStorage.getItem(key)
+    // Earlier drafts lived in sessionStorage, which a closed tab forgets.
+    const raw = localStorage.getItem(key) ?? sessionStorage.getItem(key)
     if (raw) {
       const draft = JSON.parse(raw) as Draft
       if (draft.profile && draft.measurements && Number.isInteger(draft.step) && draft.step >= 0 && draft.step < STEPS.length) return draft
     }
   } catch {
-    // Setup is still usable when session storage is unavailable.
+    // Setup is still usable when storage is unavailable.
   }
   return { step: 0, profile: profileDraft(), measurements: {} }
 }
@@ -53,7 +56,7 @@ function stepError(draft: Draft, step: number): string {
   if (step === 2) return personalError(draft.profile)
   if (step === 3) return missingMeasurement(draft.measurements, ['weight'])
   const sites = STEPS[step].sites
-  if (sites) return missingMeasurement(draft.measurements, sites)
+  if (sites) return draft.tapeLater ? '' : missingMeasurement(draft.measurements, sites)
   if (step === STEPS.length - 1 && draft.profile.safetyFlag === null) return 'Answer Yes or No to finish setup.'
   return ''
 }
@@ -77,10 +80,10 @@ export function SetupView({ userId }: { userId: string }) {
   function remember(next: Draft) {
     setDraft(next)
     try {
-      sessionStorage.setItem(key, JSON.stringify(next))
+      localStorage.setItem(key, JSON.stringify(next))
       setDraftWarning('')
     } catch {
-      setDraftWarning('Your answers may be lost if you refresh this page.')
+      setDraftWarning('Your answers may be lost if you close this page.')
     }
   }
 
@@ -122,7 +125,8 @@ export function SetupView({ userId }: { userId: string }) {
     }
     remember({ ...draft, attempt })
     for (const site of SITES) {
-      const field = measurements[site]!
+      const field = measurements[site]
+      if (!field || !positive(decimal(field.value))) continue
       store.put('reading', attempt.ids[site], {
         site, value: decimal(field.value), date: attempt.date, unit: field.unit,
       })
@@ -137,6 +141,7 @@ export function SetupView({ userId }: { userId: string }) {
       return
     }
     try {
+      localStorage.removeItem(key)
       sessionStorage.removeItem(key)
     } catch {
       // The profile is already saved.
@@ -163,6 +168,15 @@ export function SetupView({ userId }: { userId: string }) {
           {step === 1 && <ScheduleFields draft={profile} update={updateProfile} />}
           {step === 2 && <PersonalFields draft={profile} update={updateProfile} />}
           {step === 3 && measurementField('weight')}
+          {sites && (
+            <div className="rounded-xl bg-surface-2 p-3 text-[15px] text-ink-secondary">
+              <p>Measure first thing in the morning, before you eat, for the most accurate numbers.</p>
+              <button type="button" className={`${secondary} mt-1 -ml-3`} onClick={() => {
+                setError('')
+                remember({ ...draft, tapeLater: true, step: STEPS.length - 1 })
+              }}>Skip until {dateLabel(nextMonthStart(dayKey()))}</button>
+            </div>
+          )}
           {sites?.map(measurementField)}
           {last && <SafetyFields draft={profile} update={updateProfile} />}
         </div>

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Dumbbell, Layers } from 'lucide-react'
+import { Check, ChevronRight, Dumbbell, Layers, Ruler } from 'lucide-react'
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { ExerciseMedia, ExerciseSteps, hasVideo, Sheet } from '@/body/components/exercise-media'
 import type { SceneState } from '@/body/components/home/scene'
@@ -6,12 +6,12 @@ import { exercisesFor, type Exercise } from '@/body/data/exercises'
 import ringData from '@/body/data/rings.json'
 import { estimateBody } from '@/body/lib/body-fat'
 import { fatStrength, highlightFor, LAYERS, type Layer } from '@/body/lib/home'
-import { changeSince, latest, SITE_LABELS } from '@/body/lib/measure'
+import { changeSince, latest, SITE_LABELS, tapeDue } from '@/body/lib/measure'
 import { shapeOffsets, type ModelRings } from '@/body/lib/shape'
 import { activeRoutine, openWorkout } from '@/body/lib/training'
 import { tidy, toCm } from '@/body/lib/units'
 import { ageOn, dayKey, visitsInWeek, weekStart } from '@/body/lib/week'
-import { bodyHref } from '@/body/router'
+import { bodyHref, bodyHrefTo } from '@/body/router'
 import { useProfile, useRecords } from '@/body/store'
 import { MUSCLES, TAPE_SITES, type LengthUnit, type Muscle, type TapeSite } from '@/body/types'
 import { cn } from '@/lib/utils'
@@ -152,6 +152,16 @@ export function HomeView(_props: { id?: string }) {
         </ul>
       )}
 
+      {profile && tapeDue(readings, profile, today) && (
+        <a href={bodyHrefTo('body', 'tape')} className="mt-4 flex items-center gap-3 rounded-2xl border border-accent bg-surface-1 p-4">
+          <Ruler size={22} className="shrink-0 text-accent" aria-hidden="true" />
+          <span className="flex-1">
+            <span className="block text-[16px] font-semibold text-ink">Tape measurements are due</span>
+            <span className="block text-[14px] text-ink-secondary">First thing in the morning, before you eat, is most accurate.</span>
+          </span>
+          <ChevronRight size={18} className="text-ink-muted" aria-hidden="true" />
+        </a>
+      )}
       <a href={bodyHref.training}
         className="mt-4 flex h-14 items-center justify-center gap-2 rounded-2xl bg-accent text-[17px] font-bold text-accent-ink hover:bg-accent-hover">
         <Dumbbell size={20} aria-hidden="true" /> {open ? 'Continue workout' : 'Start workout'}

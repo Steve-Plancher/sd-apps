@@ -30,3 +30,9 @@ export function ageOn(birthday: DayKey, today: DayKey): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday ?? '') || key(parse(birthday)) !== birthday) return NaN
   return Number(today.slice(0, 4)) - Number(birthday.slice(0, 4)) - (today.slice(5) < birthday.slice(5) ? 1 : 0)
 }
+
+/** The 1st of the month after `day`: when tape measurements are next due. */
+export function nextMonthStart(day: DayKey): DayKey {
+  const d = parse(day)
+  return key(new Date(d.getFullYear(), d.getMonth() + 1, 1))
+}
