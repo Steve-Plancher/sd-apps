@@ -32,10 +32,15 @@ const go = (to: Workspace) =>
   })
 
 let switching = false
+/** A tap while the card is still turning: done as soon as it has landed, not thrown away. */
+let wanted: Workspace | null = null
 
 /** Flip the whole app to the other side. Instant with reduced motion or in older browsers. */
 export async function switchWorkspace(to: Workspace) {
-  if (switching) return
+  if (switching) {
+    wanted = to
+    return
+  }
   switching = true
   const root = document.documentElement
   try {
@@ -61,5 +66,8 @@ export async function switchWorkspace(to: Workspace) {
   } finally {
     delete root.dataset.flip
     switching = false
+    const next = wanted
+    wanted = null
+    if (next && next !== workspaceOf(window.location.hash)) void switchWorkspace(next)
   }
 }

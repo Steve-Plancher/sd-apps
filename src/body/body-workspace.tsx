@@ -69,7 +69,8 @@ function Shell({ userId, email, mode, onMode }: Props) {
 
   return (
     <BodyShell
-      tabs={TABS}
+      // Nothing to open before setup, and setup's buttons need the room.
+      tabs={profile ? TABS : []}
       active={tab}
       settingsHref={bodyHref.settings}
       onSwitch={() => void switchWorkspace('brain')}
