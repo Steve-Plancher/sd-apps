@@ -43,8 +43,9 @@ export function useBrain() {
       try {
         await write()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not save that change')
+        // After the resync, because a resync that works clears the message.
         await refresh()
+        setError(err instanceof Error ? err.message : 'Could not save that change')
       }
     },
     [refresh],
