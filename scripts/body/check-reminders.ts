@@ -45,7 +45,7 @@ for (const host of ['fcm.googleapis.com', 'updates.push.services.mozilla.com', '
   check('sender recognizes a supported HTTPS authority', pushEndpoint(`https://${host}:443/device`)?.hostname, host)
 }
 for (const endpoint of ['http://fcm.googleapis.com/device', 'https://unknown.test/device', 'https://fcm.googleapis.com.unknown.test/device',
-  'https://example-fcm.googleapis.com/device', 'https://' + 'member' + '@fcm.googleapis.com/device', 'https://fcm.googleapis.com:444/device']) {
+  'https://example-fcm.googleapis.com/device', 'https://member@' + 'fcm.googleapis.com/device', 'https://fcm.googleapis.com:444/device']) {
   check('sender skips a stored endpoint outside the allowed authorities', pushEndpoint(endpoint), null)
 }
 const devices = [1, 2, 3, 4, 5, 6].map((id) => ({ id, user_agent: id === 6 ? 'current' : 'other' }))
