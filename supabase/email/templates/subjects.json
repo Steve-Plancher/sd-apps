@@ -1,0 +1,4 @@
+{
+  "invite": "{{ if .Data.invited_by }}{{ .Data.invited_by }}{{ else }}Steve{{ end }} invited you to SD APPS",
+  "recovery": "Choose a new password"
+}
