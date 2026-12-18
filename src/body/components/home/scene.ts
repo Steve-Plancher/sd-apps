@@ -89,6 +89,11 @@ export class BodyScene {
   private tape = new THREE.Group()
   private colors: Record<'back' | 'glow' | 'bone' | 'muscle' | 'fat' | 'up' | 'down', THREE.Color>
   private frame = 0
+  private fades = new Map<THREE.IUniform<number>, number>()
+  private turn: number | null = null
+  private lastStep = 0
+  /** The first state appears as it is; later changes fade. */
+  private settled = false
   private slowFrames = 0
   private disposed = false
   private resize: ResizeObserver
@@ -122,6 +127,7 @@ export class BodyScene {
     this.controls.minPolarAngle = Math.PI * 0.32
     this.controls.maxPolarAngle = Math.PI * 0.54
     this.controls.addEventListener('change', this.draw)
+    this.controls.addEventListener('start', () => { this.turn = null })
     // Up and down scrolls the page; sideways turns the body; pinch zooms it.
     canvas.style.touchAction = 'pan-y'
 
@@ -137,14 +143,49 @@ export class BodyScene {
     this.listenForTaps(onPick)
   }
 
-  /** A quick fade needs no loop; everything else redraws once per change. */
+  /** Move a value toward its target over the next few frames, or at once with reduced motion. */
+  private fade(uniform: THREE.IUniform<number>, to: number) {
+    if (!this.settled || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      uniform.value = to
+      this.fades.delete(uniform)
+    } else if (uniform.value !== to) {
+      if (!this.fades.size) this.lastStep = performance.now()
+      this.fades.set(uniform, to)
+    } else this.fades.delete(uniform)
+  }
+
+  /** One step of every fade and turn. Returns whether there's more to do. */
+  private step(): boolean {
+    const now = performance.now()
+    const k = 1 - Math.exp(-Math.min(now - this.lastStep, 50) / 90)
+    this.lastStep = now
+    for (const [uniform, to] of this.fades) {
+      uniform.value += (to - uniform.value) * k
+      if (Math.abs(to - uniform.value) < 0.004) {
+        uniform.value = to
+        this.fades.delete(uniform)
+      }
+    }
+    if (this.turn !== null) {
+      const at = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target))
+      const left = Math.atan2(Math.sin(this.turn - at.theta), Math.cos(this.turn - at.theta))
+      at.theta += Math.abs(left) < 0.004 ? left : left * k
+      if (Math.abs(left) < 0.004) this.turn = null
+      this.camera.position.setFromSpherical(at).add(this.controls.target)
+    }
+    return this.fades.size > 0 || this.turn !== null
+  }
+
+  /** Draws one frame, and another only while something is still moving. */
   private draw = () => {
     if (this.frame || this.disposed) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
       const start = performance.now()
+      const moving = this.step()
       this.controls.update()
       this.composer.render()
+      if (moving) this.draw()
       // Phones that can't keep up lose the glow, not the smoothness.
       this.slowFrames = performance.now() - start > 40 ? this.slowFrames + 1 : 0
       if (this.slowFrames > 8 && this.bloom.enabled) this.bloom.enabled = false
@@ -272,14 +313,21 @@ export class BodyScene {
     }
     this.body.scale.y = state.heightScale
     for (const { mesh, part } of this.solid) {
-      if (part === 'muscle') (mesh.material as THREE.ShaderMaterial).uniforms.uLean.value = state.lean ? 1 : 0
+      if (part === 'muscle') this.fade((mesh.material as THREE.ShaderMaterial).uniforms.uLean, state.lean ? 1 : 0)
     }
-    for (const [name, mesh] of this.muscles) mesh.material.uniforms.uLevel.value = state.highlight[name] ?? 0
-    if (this.skin) this.skin.uniforms.uFat.value = state.fat ?? 0
+    for (const [name, mesh] of this.muscles) this.fade(mesh.material.uniforms.uLevel, state.highlight[name] ?? 0)
+    if (this.skin) this.fade(this.skin.uniforms.uFat, state.fat ?? 0)
+    // The lower back lies under the lats and trapezius. Lift them off when it matters more than they do.
+    const low = state.highlight.lower_back ?? 0
+    for (const over of ['lats', 'upper_back'] as const) {
+      const mesh = this.muscles.get(over)
+      if (mesh) mesh.visible = low <= (state.highlight[over] ?? 0)
+    }
     if (redrawTape && field) {
       this.tapeKey = tapeKey
       this.drawTape(state, field)
     }
+    this.settled = this.solid.length > 0
     this.draw()
   }
 
@@ -306,9 +354,15 @@ export class BodyScene {
 
   /** Turn to face a side, for the Front and Back buttons. */
   face(side: 'front' | 'back') {
-    const r = this.camera.position.distanceTo(this.controls.target)
-    const a = side === 'front' ? 0.45 : Math.PI - 0.4
-    this.camera.position.set(Math.sin(a) * r * 0.99, this.controls.target.y + r * 0.13, Math.cos(a) * r * 0.99)
+    const to = side === 'front' ? 0.45 : Math.PI - 0.4
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const at = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target))
+      at.theta = to
+      this.camera.position.setFromSpherical(at).add(this.controls.target)
+    } else {
+      this.turn = to
+      this.lastStep = performance.now()
+    }
     this.draw()
   }
 

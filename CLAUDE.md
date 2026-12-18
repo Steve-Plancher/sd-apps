@@ -63,6 +63,8 @@ One app, two workspaces. Tapping the top-left logo flips between them. The desig
 - The 3D body: `components/home/scene.ts` draws it; `scripts/body3d/build.mjs` rebuilds the models and
   `data/rings.json`. No floor, rings underfoot, skin grid or genitals (Steve's call). Its lats, abs, biceps
   and triceps are CC BY-SA, so the Credits page must keep its credit and download links.
+- Muscle pictures (`public/body/muscles`) are renders of that body: rerun `scripts/body3d/icons.mjs` if its look changes.
+- Motion is in `src/index.css` (`page-in`, sheets, taps) and stays subtle. All of it stops with reduced motion.
 - Body fat is an estimate, shown as a range and never for under-18s. Say "size change", never "muscle gained".
 - Body's palette is the `[data-workspace='body']` block in `src/index.css`; `--holo-*` is the 3D body.
 

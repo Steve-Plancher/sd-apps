@@ -197,6 +197,31 @@ for (const size of ['phone', 'desktop']) await step(`every screen, ${size}`, asy
   await p.context().close()
 })
 
+await step('look and motion', async () => {
+  const p = await open('#/body/home', { theme: 'dark' })
+  await p.locator('canvas[data-ready=true]').waitFor({ timeout: 60000 })
+  await p.getByRole('heading', { name: 'Muscles' }).scrollIntoViewIfNeeded()
+  for (const img of await p.locator('main li img').all()) await img.scrollIntoViewIfNeeded()
+  await p.waitForFunction(() => [...document.querySelectorAll('main li img')].every((i) => i.complete && i.naturalWidth))
+  check('home: every muscle has its picture', await p.locator('main li img').count(), 14)
+  await p.evaluate(() => scrollTo(0, 0))
+  await shot(p, 'home-dark')
+  await p.evaluate(() => {
+    window.ran = []
+    addEventListener('animationstart', (e) => window.ran.push(e.animationName))
+  })
+  await tab(p, 'Body')
+  await heading(p, 'Body').waitFor()
+  await p.waitForFunction(() => window.ran.includes('page-in'), null, { timeout: 3000 })
+  check('tabs: a short slide, then nothing left running', await p.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 3000 }).then(() => true))
+  await p.context().close()
+  const still = await open('#/body/home', { reducedMotion: 'reduce' })
+  await tab(still, 'Training')
+  await heading(still, 'Training').waitFor()
+  check('reduced motion: tabs change with no animation', await still.evaluate(() => document.getAnimations().length), 0)
+  await still.context().close()
+})
+
 await step('tape reminder', async () => {
   const p = await open('#/body/home', { records: { profile: records.profile } })
   await p.getByRole('link', { name: /Tape measurements are due/ }).click()
