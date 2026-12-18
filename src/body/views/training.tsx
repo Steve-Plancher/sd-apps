@@ -1,15 +1,18 @@
-import { Check, ChevronRight, Play } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronRight, Footprints, Play } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { RoutineEditor } from '@/body/components/training/routine-editor'
 import { card, focus, primary, quiet } from '@/body/components/training/styles'
 import { clearVisitProgress, saveVisitProgress } from '@/body/components/training/visit-progress'
+import { VisitDone } from '@/body/components/training/visit-done'
 import { WorkoutVisit } from '@/body/components/training/workout-visit'
 import { STARTER } from '@/body/data/starter'
 import { activeRoutine, exerciseName, nextStep, openWorkout, planLabel, startWorkout, visitCounts } from '@/body/lib/training'
 import { bodyHrefTo } from '@/body/router'
 import { newId, useLocalDay, useProfile, useRecords, useStore } from '@/body/store'
-import type { Workout } from '@/body/types'
-import { PageTitle } from '@/components/layout/app-shell'
+import type { Muscle, Workout } from '@/body/types'
+import { highlightFor, mainMuscles, visitMinutes } from '@/body/lib/home'
+import { PageTitle } from '@/body/shell'
+import { useCue, type Cue } from '@/body/stage'
 
 export function TrainingView({ id }: { id?: string }) {
   const store = useStore()
@@ -18,9 +21,7 @@ export function TrainingView({ id }: { id?: string }) {
   const routines = useRecords('routine')
   const reviews = useRecords('review')
   const today = useLocalDay()
-  const [finished, setFinished] = useState<Workout['kind'] | null>(null)
-  const confirmation = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (finished) confirmation.current?.focus() }, [finished])
+  const [finished, setFinished] = useState<Workout | null>(null)
   const routine = activeRoutine(routines)
   const workout = openWorkout(workouts)
 
@@ -34,8 +35,6 @@ export function TrainingView({ id }: { id?: string }) {
       today={today} unit={profile?.weightUnit ?? 'lb'} onFinish={setFinished} />
   }
 
-  const { full, short } = visitCounts(workouts)
-
   async function start() {
     if (openWorkout(await store.latest('workout'))) return
     const current = activeRoutine(await store.latest('routine'))
@@ -47,61 +46,74 @@ export function TrainingView({ id }: { id?: string }) {
     setFinished(null)
   }
 
+  if (finished) {
+    return <VisitDone visit={finished} workouts={workouts} target={profile?.weeklyTarget ?? 3} today={today} onClose={() => setFinished(null)} />
+  }
+  return <NextWorkout onStart={start} />
+}
+
+function NextWorkout({ onStart }: { onStart: () => void }) {
+  const profile = useProfile()
+  const workouts = useRecords('workout')
+  const routines = useRecords('routine')
+  const routine = useMemo(() => activeRoutine(routines), [routines])
+  const { full, short } = visitCounts(workouts)
+  const model = profile?.bodyModel === 'female' ? 'female' : 'male'
+  useCue(useMemo<Cue>(() => ({ highlight: highlightFor(routine.items), label: '3D body showing the muscles in your next workout.' }), [routine]))
+
   return (
     <>
-      <PageTitle title="Training" action={(
+      <PageTitle window="window" title="Training" action={(
         <a href={bodyHrefTo('training', 'routine')} className={`${quiet} shrink-0`}>Edit routine</a>
       )} />
       <div className="space-y-3">
-        {finished && (
-          <div ref={confirmation} tabIndex={-1} role="status" className={`${card} ${focus} flex items-center gap-3 p-4`}>
-            <Check size={22} className="shrink-0 text-accent" aria-hidden="true" />
-            <div>
-              <p className="font-bold text-ink">That counts</p>
-              <p className="text-[15px] text-ink-secondary">Your {finished} visit is logged.</p>
-            </div>
-          </div>
-        )}
         <section className={`${card} overflow-hidden`} aria-label="Next workout">
-          <div className="border-b border-border px-4 py-4 sm:px-5">
-            <p className="text-[14px] font-semibold text-ink-muted">Next workout</p>
-            <h2 className="mt-0.5 text-[24px] leading-tight font-bold tracking-tight break-words text-ink">{routine.name}</h2>
+          <div className="px-5 pt-5 pb-3">
+            <h2 className="text-[26px] leading-tight font-semibold tracking-[-0.03em] break-words text-ink">{routine.name}</h2>
+            <p className="mt-0.5 text-[15px] text-ink-secondary">Next workout, about {visitMinutes(routine, workouts)} minutes</p>
           </div>
-          <ol className="divide-y divide-border">
+          <ol className="px-2">
             {routine.warmupMinutes > 0 && (
-              <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 sm:px-5">
-                <span className="text-[16px] font-semibold text-ink">Walk or bike</span>
+              <li className="flex min-h-[60px] items-center gap-3 px-2">
+                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-holo-back text-accent"><Footprints size={22} aria-hidden="true" /></span>
+                <span className="flex-1 text-[16px] font-semibold text-ink">Walk or bike</span>
                 <span className="shrink-0 text-[14px] text-ink-secondary">{routine.warmupMinutes} min</span>
               </li>
             )}
             {routine.items.map((item, index) => (
-              <li key={`${item.exerciseId}:${index}`} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 sm:px-5">
-                <span className="text-[16px] font-semibold text-ink">{exerciseName(item.exerciseId)}</span>
+              <li key={`${item.exerciseId}:${index}`} className="flex min-h-[60px] items-center gap-3 px-2">
+                <MusclePicture muscle={mainMuscles(item.exerciseId)[0]} model={model} />
+                <span className="flex-1 text-[16px] font-semibold text-ink">{exerciseName(item.exerciseId)}</span>
                 <span className="shrink-0 text-[14px] text-ink-secondary">{planLabel(item)}</span>
               </li>
             ))}
           </ol>
-          <div className="border-t border-border p-4 sm:p-5">
+          <div className="p-4 pt-3">
             {profile?.safetyFlag && <p className="mb-3 text-[15px] text-ink-secondary">Please check with your doctor before you start.</p>}
-            <button type="button" onClick={start} className={primary}><Play size={17} aria-hidden="true" /> Start workout</button>
+            <button type="button" onClick={onStart} className={primary}><Play size={17} aria-hidden="true" /> Start workout</button>
           </div>
         </section>
-        <section aria-label="All-time visits" className={`${card} grid grid-cols-2 divide-x divide-border py-3 text-center`}>
+        <section aria-label="All-time visits" className={`${card} grid grid-cols-2 divide-x divide-border py-4 text-center`}>
           <div>
-            <p className="text-[22px] font-bold tabular-nums text-ink">{full}</p>
-            <p className="text-[14px] text-ink-muted">Full visits</p>
+            <p className="text-[40px] leading-none font-light tracking-[-0.04em] tabular-nums text-ink">{full}</p>
+            <p className="mt-1 text-[14px] text-ink-secondary">Full visits</p>
           </div>
           <div>
-            <p className="text-[22px] font-bold tabular-nums text-ink">{short}</p>
-            <p className="text-[14px] text-ink-muted">Short visits</p>
+            <p className="text-[40px] leading-none font-light tracking-[-0.04em] tabular-nums text-ink">{short}</p>
+            <p className="mt-1 text-[14px] text-ink-secondary">Short visits</p>
           </div>
         </section>
         {full + short > 0 && (
-          <a href={bodyHrefTo('progress', 'workouts')} className={`${card} ${focus} flex min-h-12 items-center justify-between px-4 text-[15px] font-semibold text-accent`}>
+          <a href={bodyHrefTo('progress', 'workouts')} className={`${card} ${focus} flex min-h-14 items-center justify-between px-5 text-[16px] font-semibold text-accent`}>
             Workout history <ChevronRight size={18} aria-hidden="true" />
           </a>
         )}
       </div>
     </>
   )
+}
+
+function MusclePicture({ muscle, model }: { muscle?: Muscle; model: 'male' | 'female' }) {
+  if (!muscle) return <span className="size-12 shrink-0 rounded-2xl bg-holo-back" />
+  return <img src={`/body/muscles/${model}/${muscle}.webp`} alt="" width={48} height={48} className="size-12 shrink-0 rounded-2xl bg-holo-back" />
 }

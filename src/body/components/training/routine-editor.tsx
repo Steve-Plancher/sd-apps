@@ -7,7 +7,7 @@ import { exerciseName } from '@/body/lib/training'
 import { bodyHref } from '@/body/router'
 import { useStore } from '@/body/store'
 import { MUSCLES, type Routine, type RoutineItem } from '@/body/types'
-import { PageTitle } from '@/components/layout/app-shell'
+import { PageTitle } from '@/body/shell'
 import { card, focus, input, primary, quiet } from './styles'
 
 function PlanNumber({ label, value, min, onChange }: { label: string; value: number; min: number; onChange: (n: number) => void }) {
@@ -106,7 +106,7 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
       <a href={bodyHref.training} className={`${quiet} -ml-2 mb-2`}><ChevronLeft size={18} aria-hidden="true" />Training</a>
       <PageTitle title="Edit routine" subtitle="Changes save as you edit." />
       <div className="space-y-3">
-        <section className={`${card} space-y-4 p-4 sm:p-5`}>
+        <section className={`${card} space-y-4 p-4 split:p-5`}>
           <div>
             <label htmlFor={nameId} className="mb-1 block text-[15px] font-semibold text-ink">Routine name</label>
             <input id={nameId} className={input} value={nameDraft ?? routine.name} onBlur={() => setNameDraft(null)}
@@ -138,7 +138,7 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
               const name = exerciseName(item.exerciseId)
               return (
                 <li key={`${version}:${item.exerciseId}:${plan.items.slice(0, index).filter((row) => row.exerciseId === item.exerciseId).length}`}
-                  className="px-4 py-3 sm:px-5">
+                  className="px-4 py-3 split:px-5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="min-w-0 break-words text-[16px] font-bold text-ink">{name}</h2>
                     <div className="-mr-1 flex shrink-0">
@@ -161,7 +161,7 @@ export function RoutineEditor({ routine }: { routine: Routine & { id: string } }
             })}
           </ol>
           <button type="button" onClick={() => setDialog('add')}
-            className={`${quiet} w-full justify-start rounded-t-none border-t border-border px-4 sm:px-5`}>
+            className={`${quiet} w-full justify-start rounded-t-none border-t border-border px-4 split:px-5`}>
             <Plus size={18} aria-hidden="true" /> Add exercise
           </button>
         </section>

@@ -3,7 +3,7 @@ import { card } from '@/body/components/settings/ui'
 import media from '@/body/data/media.json'
 import { exerciseName } from '@/body/lib/training'
 import { bodyHref } from '@/body/router'
-import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
+import { PageTitle, SectionLabel } from '@/body/shell'
 
 const link = 'font-semibold text-accent underline underline-offset-2'
 

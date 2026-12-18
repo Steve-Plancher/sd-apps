@@ -3,6 +3,7 @@ import { Field, MeasurementField, SelectField, panel, primary } from '@/body/com
 import { History } from '@/body/components/measure/history'
 import { SITE_LABELS, decimal, newestFirst, positive, validDay } from '@/body/lib/measure'
 import { dayKey } from '@/body/lib/week'
+import { useCue, type Cue } from '@/body/stage'
 import { newId, useRecords, useStore } from '@/body/store'
 import { TAPE_SITES, type Profile, type Reading, type Rec, type TapeSite } from '@/body/types'
 import type { DayKey } from '@/lib/dates'
@@ -11,6 +12,7 @@ type Props = { profile: Profile; today: DayKey }
 
 export function TapeLog(props: Props) {
   const [site, setSite] = useState<TapeSite>('neck')
+  useCue(useMemo<Cue>(() => ({ focus: site, rings: [{ site, trend: 'same' }], label: `3D body with a ring where to measure: ${SITE_LABELS[site].toLowerCase()}.` }), [site]))
   return (
     <div className="space-y-4">
       <section className={panel}>
@@ -112,7 +114,7 @@ function ReadingFields({ site, model, unit: preferredUnit, entry, today, save }:
   return entry ? fields : (
     <form className={`${panel} space-y-3`} onSubmit={(event) => void commit(event)} noValidate>
       {fields}
-      <button type="submit" className={`${primary} w-full sm:w-auto`}>Log {name}</button>
+      <button type="submit" className={`${primary} w-full split:w-auto`}>Log {name}</button>
     </form>
   )
 }

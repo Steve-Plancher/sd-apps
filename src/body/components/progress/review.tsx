@@ -64,7 +64,7 @@ function ReviewCard({ weekStart, workouts, profile, now, reviews }: {
     }, decision === 'accepted' ? 'Suggestion accepted.' : 'Kept the same.')
   }
 
-  return <section aria-labelledby="weekly-review-title" className={`${panel} mb-5 p-4 sm:p-5`}>
+  return <section aria-labelledby="weekly-review-title" className={`${panel} mb-5 p-4 split:p-5`}>
     <div className="flex items-start gap-3">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-accent"><CalendarCheck size={20} aria-hidden="true" /></span>
       <div>

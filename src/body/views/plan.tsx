@@ -10,7 +10,7 @@ import { exerciseName, planLabel } from '@/body/lib/training'
 import { bodyHref, bodyHrefTo } from '@/body/router'
 import { newId, useProfile, useStore } from '@/body/store'
 import { MUSCLES, type Routine } from '@/body/types'
-import { PageTitle } from '@/components/layout/app-shell'
+import { PageTitle } from '@/body/shell'
 import { cn } from '@/lib/utils'
 
 const EQUIPMENT = { machine: 'Machines', cable: 'Cables', dumbbell: 'Dumbbells', barbell: 'Barbells', bodyweight: 'Bodyweight' } as const

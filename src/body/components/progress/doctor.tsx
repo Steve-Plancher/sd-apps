@@ -34,7 +34,7 @@ export function DoctorSummary({ records, today }: { records: ProgressRecords; to
       </div>
       <p role="status" className="mt-2 text-[14px] text-ink-secondary">{valid ? status : 'Choose dates in order, up to today.'}</p>
     </div>
-    {valid && <div className={`${panel} p-4 text-ink sm:p-5 print:border-0 print:p-0`}>
+    {valid && <div className={`${panel} p-4 text-ink split:p-5 print:border-0 print:p-0`}>
       <p className="mb-4 text-[15px] font-semibold">{dates}</p>
       <div className="space-y-4 print:space-y-3">
         {sections.map(({ title, lines }) => <section key={title} className="print:break-inside-avoid">

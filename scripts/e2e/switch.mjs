@@ -1,6 +1,6 @@
 // Run with: npm run test:e2e   (add SHOTS=<folder> to save screenshots)
 // The logo switch, and Brain staying as it was.
-import { api, check, CREAM, fail, finish, GREENISH, heading, open, shot } from './harness.mjs'
+import { api, check, BODY_DARK, fail, finish, GREENISH, heading, open, shot } from './harness.mjs'
 
 const toBody = (p) => p.getByRole('button', { name: 'Switch to Body' })
 const toBrain = (p) => p.getByRole('button', { name: 'Switch to Brain' })
@@ -34,8 +34,8 @@ try {
     check(`${size}: the flip runs`, await p.evaluate(() => [...window.ran].sort()), ['flip-in', 'flip-out'])
     check(`${size}: no loading screen mid-flip`, await p.evaluate(() => window.sawLoading), false)
     check(`${size}: Body's address, colors and title`,
-      [new URL(p.url()).hash, await background(p), await p.title()], ['#/body/home', CREAM, 'SDBT'])
-    check(`${size}: browser bar is cream`, await p.locator('meta[name="theme-color"]').first().getAttribute('content'), '#fbf1e6')
+      [new URL(p.url()).hash, await background(p), await p.title()], ['#/body/home', BODY_DARK, 'SDBT'])
+    check(`${size}: browser bar is dark`, await p.locator('meta[name="theme-color"]').first().getAttribute('content'), '#060405')
     check(`${size}: no sideways scroll`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     check(`${size}: Brain's tasks aren't on the page`, await p.getByText('Water the test plant').count(), 0)
     await shot(p, `${size}-body`)
@@ -73,7 +73,7 @@ try {
   await settled(p)
   await p.goBack()
   await heading(p, 'Home').waitFor()
-  check('back button returns to Body', await background(p), CREAM)
+  check('back button returns to Body', await background(p), BODY_DARK)
   await p.goBack()
   await p.getByText('Water the test plant').waitFor()
   check('back button again returns to Brain', await background(p), GREENISH)
@@ -122,13 +122,13 @@ try {
   await toBody(p).click()
   await heading(p, 'Home').waitFor()
   await settled(p)
-  check('forced Dark: Body', await background(p), 'rgb(27, 19, 16)')
+  check('forced Dark: Body', await background(p), 'rgb(6, 4, 5)')
   await shot(p, 'phone-body-dark')
   await p.context().close()
 
   p = await open('#/body/home', { theme: 'light', colorScheme: 'dark' })
   await heading(p, 'Home').waitFor()
-  check('forced Light on a dark phone: Body', await background(p), CREAM)
+  check('forced Light on a dark phone: Body', await background(p), BODY_DARK)
   await p.context().close()
 
   // Every frame of the flip: the page behind the card must never be white.

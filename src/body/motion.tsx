@@ -1,7 +1,7 @@
 import { animate } from 'motion/mini'
-import { domAnimation, LazyMotion, MotionConfig, useReducedMotion } from 'motion/react'
+import { animate as drive, domMax, LazyMotion, MotionConfig, useDragControls, useReducedMotion } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useEffect, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 
 /* ---------------------------------------------------------------------------
    Body's motion: short, small and only on change. Brain never loads this.
@@ -12,7 +12,7 @@ import { useEffect, type ComponentProps, type ReactNode } from 'react'
 export function BodyMotion({ children }: { children: ReactNode }) {
   useGiveOnPress()
   return (
-    <LazyMotion features={domAnimation} strict>
+    <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </LazyMotion>
   )
@@ -21,30 +21,81 @@ export function BodyMotion({ children }: { children: ReactNode }) {
 /** The flip is the entrance when coming from Brain, so the page inside it holds still. */
 const flipping = () => document.documentElement.dataset.flip !== undefined
 
+/** The one spring for things that land: cards, sheets, dials. */
+export const LAND = { type: 'spring', stiffness: 420, damping: 36 } as const
+
 const enter = { transition: { duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }, animate: { opacity: 1, x: 0, y: 0 } } as const
 
-/** A page or panel that rises into place, or slides in from `slide` pixels to the side. */
-export function PageIn({ slide = 0, ...props }: ComponentProps<typeof m.div> & { slide?: number }) {
+/**
+ * A page whose panels rise one after another. Each panel fades itself: fading a parent
+ * would switch the glass off until the fade ended, and it would pop in.
+ */
+export function PageIn({ slide = 0, ...props }: ComponentProps<'div'> & { slide?: number }) {
+  const ref = useRef<HTMLDivElement>(null)
   const still = useReducedMotion() || flipping()
-  return <m.div initial={still ? false : { opacity: 0, x: slide, y: 6 }} {...enter} {...props} />
+  const first = useRef({ slide, still })
+  useLayoutEffect(() => {
+    if (first.current.still) return
+    const { slide } = first.current
+    const panels = blocks(ref.current!).slice(0, 8)
+    for (const el of panels) el.style.opacity = '0'
+    const runs = panels.map((el, i) => animate(el,
+      { opacity: [0, 1], transform: [`translate(${slide}px, 14px)`, 'translate(0px, 0px)'] },
+      { duration: 0.42, delay: i * 0.045, ease: [0.2, 0.8, 0.2, 1] }))
+    const clear = () => { for (const el of panels) { el.style.removeProperty('opacity'); el.style.removeProperty('transform') } }
+    let done = false
+    void Promise.all(runs).then(() => { done = true; clear() })
+    return () => { if (!done) { for (const run of runs) run.cancel(); clear() } }
+  }, [])
+  return <div ref={ref} data-page="" {...props} />
 }
 
-export function SectionIn(props: ComponentProps<typeof m.section>) {
-  const still = useReducedMotion() || flipping()
-  return <m.section initial={still ? false : { opacity: 0, x: 0, y: 6 }} {...enter} {...props} />
+/** The page's panels, looking inside plain wrappers so that glass is always faded by itself. */
+function blocks(root: Element): HTMLElement[] {
+  return [...root.children].flatMap((child) =>
+    !(child instanceof HTMLElement) || child instanceof HTMLDialogElement ? []
+      : !child.matches('.glass') && child.querySelector('.glass') ? blocks(child) : [child])
 }
 
-/** A sheet rises 28 px while the page behind it dims. */
-export function SheetIn(props: ComponentProps<typeof m.dialog>) {
+export function PopIn(props: ComponentProps<typeof m.div>) {
   const still = useReducedMotion()
+  return <m.div initial={still ? false : { opacity: 0, x: 0, y: 6 }} {...enter} {...props} />
+}
+
+/** A sheet rises while the page behind it dims. Drag its handle down to put it away. */
+export function SheetIn({ onAway, children, ...props }: Omit<ComponentProps<typeof m.dialog>, 'children'> & { onAway: () => void; children: ReactNode }) {
+  const still = useReducedMotion()
+  const controls = useDragControls()
   return (
     <m.dialog
-      initial={still ? false : { opacity: 0, y: 28, '--dim': 0 }}
-      animate={{ opacity: 1, y: 0, '--dim': 0.5 }}
-      transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1], '--dim': { duration: 0.2, ease: 'easeOut' } }}
+      initial={still ? false : { opacity: 0, y: 60, '--dim': 0 }}
+      animate={{ opacity: 1, y: 0, '--dim': 0.62 }}
+      transition={{ ...LAND, opacity: { duration: 0.16 }, '--dim': { duration: 0.2, ease: 'easeOut' } }}
+      drag="y" dragListener={false} dragControls={controls} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.02, bottom: 0.9 }}
+      onDragEnd={(_, { offset, velocity }) => { if (offset.y > 110 || velocity.y > 600) onAway() }}
       {...props}
-    />
+    >
+      <div aria-hidden="true" onPointerDown={(e) => controls.start(e)}
+        className="sticky top-0 z-10 -mb-3 flex h-7 cursor-grab touch-none items-center justify-center active:cursor-grabbing">
+        <span className="h-1 w-10 rounded-full bg-border-strong" />
+      </div>
+      {children}
+    </m.dialog>
   )
+}
+
+/** A number that rolls to its new value. It is written straight to the page, so nothing redraws on the way. */
+export function Roll({ value, format = String }: { value: number; format?: (value: number) => string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const shown = useRef(value)
+  const still = useReducedMotion()
+  useEffect(() => {
+    const write = (v: number) => { shown.current = v; if (ref.current) ref.current.textContent = format(v) }
+    if (still) return write(value)
+    const run = drive(shown.current, value, { duration: 0.5, ease: [0.2, 0.8, 0.2, 1], onUpdate: write })
+    return () => run.stop()
+  }, [value, format, still])
+  return <span ref={ref} className="tabular-nums">{format(value)}</span>
 }
 
 /** The open tab's icon lifts once. The tab bar belongs to both sides, so it is reached from outside. */

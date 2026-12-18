@@ -1,24 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Trophy } from 'lucide-react'
+import { PopIn } from '@/body/motion'
 import { EXERCISE_BY_ID } from '@/body/data/exercises'
 import { Sheet } from '@/body/components/exercise-media'
-import { exerciseName, initialSet, nextStep, offersSecondSet, prefill, stepName, toFull, toShort, visitSteps, type SetValues } from '@/body/lib/training'
+import { exerciseName, initialSet, isNewBest, nextStep, offersSecondSet, prefill, stepName, toFull, toShort, visitSteps, type SetValues } from '@/body/lib/training'
+import { tidy } from '@/body/lib/units'
 import { dayKey } from '@/body/lib/week'
-import { SectionIn } from '@/body/motion'
+import { highlightFor, mainMuscles } from '@/body/lib/home'
+import { stage, useCue, type Cue } from '@/body/stage'
 import { newId, useStore } from '@/body/store'
-import type { LoggedSet, Rec, Routine, WeightUnit, Workout } from '@/body/types'
-import { PageTitle } from '@/components/layout/app-shell'
+import { MUSCLES, type LoggedSet, type Rec, type Routine, type WeightUnit, type Workout } from '@/body/types'
+import { PageTitle } from '@/body/shell'
 import { prettyDay, type DayKey } from '@/lib/dates'
 import { ExerciseStep } from './exercise-step'
 import { SetForm } from './set-form'
+import { SwipeCard } from './swipe-card'
 import { LoggedSets, StepPicker } from './visit-details'
 import { clearVisitProgress, readVisitProgress, saveVisitProgress, type VisitProgress } from './visit-progress'
-import { card, primary, quiet } from './styles'
+import { primary, quiet } from './styles'
 
 const FEELS = [['good', 'Good'], ['ok', 'OK'], ['rough', 'Rough']] as const
 
 export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today, onFinish }: {
   workout: Rec<'workout'>; routine: Routine; workouts: Rec<'workout'>[]; reviews: Rec<'review'>[]; unit: WeightUnit
-  today: DayKey; onFinish: (kind: Workout['kind']) => void
+  today: DayKey; onFinish: (visit: Workout) => void
 }) {
   const store = useStore()
   const [progress, setProgress] = useState<VisitProgress>(() => readVisitProgress(workout.id) ?? {
@@ -47,7 +52,16 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
   const values = editSet ?? (extraItem &&
     initialSet(extraItem, previous, prefill(extraItem.exerciseId, workouts, reviews, unit), unit))
 
-  useEffect(() => { heading.current?.focus() }, [step, workout.kind])
+  const [best, setBest] = useState<{ exerciseId: string; label: string } | null>(null)
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0) }, [step, workout.kind])
+
+  // The body is the progress bar: the plan starts dim, and each muscle lights up as its sets are logged.
+  useCue(useMemo<Cue>(() => {
+    const highlight = Object.fromEntries(Object.entries(highlightFor(workout.items)).filter(([, v]) => v === 1).map(([muscle]) => [muscle, 0.13])) as NonNullable<Cue['highlight']>
+    for (const { exerciseId } of workout.sets) for (const muscle of mainMuscles(exerciseId)) highlight[muscle] = 1
+    const lit = Object.values(highlight).filter((v) => v === 1).length
+    return { highlight, focus: mainMuscles(step)[0] ?? 'body', label: `3D body. ${lit} of ${Object.keys(highlight).length} muscles in this workout trained.` }
+  }, [workout.items, workout.sets, step]))
 
   async function write(change: (current: Workout) => Workout | null): Promise<Workout | null> {
     let updated: Workout | null = null
@@ -84,8 +98,12 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
       return { ...current, sets: [...current.sets, { ...values, id: newId(), exerciseId, at: new Date().toISOString() }] }
     })
     if (!updated) return
+    stage.pulse(mainMuscles(exerciseId))
+    const record = isNewBest({ ...values, exerciseId }, workouts) && !workout.sets.some((s) => s.exerciseId === exerciseId && (s.weight ?? 0) >= (values.weight ?? 0))
+    if (record) stage.sweep()
+    if (record) setBest({ exerciseId, label: `${tidy(values.weight!)} ${values.unit}` })
     const total = updated.sets.filter((set) => set.exerciseId === exerciseId).length
-    setStatus(`Set ${total} logged for ${exerciseName(exerciseId)}.`)
+    setStatus(`Set ${total} logged for ${exerciseName(exerciseId)}.${record ? ' New best.' : ''}`)
     const planned = updated.items.filter((row) => row.exerciseId === exerciseId).reduce((n, row) => n + row.sets, 0)
     if (moveOn && total >= planned) advance(updated)
     if (!moveOn) setSetDialog(null)
@@ -117,7 +135,7 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
       ? { ...current, finishedAt: new Date().toISOString() } : null)
     if (!updated) return
     clearVisitProgress(workout.id)
-    onFinish(updated.kind)
+    onFinish(updated)
   }
 
   async function discardVisit() {
@@ -132,19 +150,26 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
   return (
     <>
       <div className="[&_h1]:wrap-anywhere">
-        <PageTitle title={workout.name} action={!stale && (
-          <button type="button" onClick={switchPlan} className={`${quiet} shrink-0 border border-border`}>
+        <PageTitle window="workout" title={workout.name} action={!stale && (
+          <button type="button" onClick={switchPlan} className={`${quiet} glass shrink-0`}>
             {workout.kind === 'full' ? 'Short version' : 'Full version'}
           </button>
         )} />
       </div>
       <div className="space-y-3">
-        <SectionIn key={step} className={`${card} p-4 sm:p-6`}>
-          <p className="text-[14px] font-semibold text-ink-muted">
-            {workout.kind === 'short' ? 'Short visit' : 'Full visit'}
-            {!stale && step !== 'finish' && ` · Step ${steps.indexOf(step) + 1} of ${steps.length - 1}`}
+        {best && best.exerciseId !== step && latest?.exerciseId === best.exerciseId && (
+          <PopIn key={best.exerciseId} className="glass flex items-center gap-3 rounded-full px-4 py-2.5 text-[15px] text-ink">
+            <Trophy size={18} className="shrink-0 text-accent" aria-hidden="true" />
+            <span><b>New best.</b> {exerciseName(best.exerciseId)}, {best.label}</span>
+          </PopIn>
+        )}
+        <SwipeCard key={`${workout.kind}:${step}`} swipe={Boolean(item) && sets.length < item!.sets}
+          behind={step === 'finish' ? [] : steps.slice(steps.indexOf(step) + 1, steps.indexOf(step) + 3).map(stepName)}>
+          <p className="flex justify-between gap-3 text-[14px] text-ink-secondary">
+            <span>{item ? mainMuscles(step).map((muscle) => MUSCLES[muscle]).join(', ') : workout.kind === 'short' ? 'Short visit' : 'Full visit'}</span>
+            {!stale && step !== 'finish' && <span className="shrink-0 tabular-nums">Step {steps.indexOf(step) + 1} of {steps.length - 1}</span>}
           </p>
-          <h2 ref={heading} tabIndex={-1} className="mt-1 scroll-mt-24 text-[26px] leading-tight font-bold tracking-tight text-ink focus-visible:outline-accent">
+          <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-[28px] leading-tight font-semibold tracking-[-0.03em] text-ink outline-none">
             {stale ? `Finish your ${prettyDay(workout.date)} visit` : stepName(step)}
           </h2>
           {step === 'warmup' && (
@@ -193,7 +218,7 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
           {!stale && latest && step !== 'finish' && latest.exerciseId !== step && (
             <button type="button" onClick={() => changeSet(latest)} className={`${quiet} mt-1`}>Undo last set</button>
           )}
-        </SectionIn>
+        </SwipeCard>
         {!stale && <StepPicker workout={workout} step={step} skipped={progress.skipped}
           onJump={(to) => go(to, progress.skipped.filter((id) => id !== to))} />}
         <div className="flex flex-wrap gap-1">

@@ -116,7 +116,7 @@ function SleepFields({ entry, lastNight, save }: {
   return entry ? fields : (
     <form className={`${panel} space-y-3`} onSubmit={log} noValidate>
       {fields}
-      <button type="submit" className={`${primary} w-full sm:w-auto`}>Log sleep</button>
+      <button type="submit" className={`${primary} w-full split:w-auto`}>Log sleep</button>
     </form>
   )
 }

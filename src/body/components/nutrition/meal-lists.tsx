@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Sheet } from '@/body/components/exercise-media'
 import { mealFoods, nutrientValue } from '@/body/lib/nutrition'
 import type { FoodItem, Rec } from '@/body/types'
-import { SectionLabel } from '@/components/layout/app-shell'
+import { SectionLabel } from '@/body/shell'
 import { actionClass, cardClass, fieldClass, primaryClass } from './styles'
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })

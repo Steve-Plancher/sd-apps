@@ -5,9 +5,9 @@ import { TapePlacement } from '@/body/components/measure/tape-placement'
 import { HOW_TO, SITE_LABELS, decimal, plausible, positive } from '@/body/lib/measure'
 import type { Profile, Reading, TapeSite } from '@/body/types'
 
-export const panel = 'rounded-2xl border border-border bg-surface-1 p-4 sm:p-5'
+export const panel = 'glass rounded-[26px] p-4 split:p-5'
 export const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
-export const control = `block min-h-11 w-full min-w-0 rounded-xl border border-border-strong bg-surface-0 px-3 py-2 text-base text-ink ${focus}`
+export const control = `block min-h-11 w-full min-w-0 rounded-xl border border-border-strong bg-surface-2 px-3 py-2 text-base text-ink ${focus}`
 export const primary = `inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 py-2 text-base font-semibold text-accent-ink hover:bg-accent-hover ${focus}`
 export const secondary = `inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-3 py-2 text-[15px] font-semibold text-accent hover:bg-surface-2 ${focus}`
 

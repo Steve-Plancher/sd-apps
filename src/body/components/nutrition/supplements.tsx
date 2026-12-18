@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { recentSupplements } from '@/body/lib/nutrition'
 import { newId, useRecords, useStore } from '@/body/store'
 import type { Supplement } from '@/body/types'
-import { SectionLabel } from '@/components/layout/app-shell'
+import { SectionLabel } from '@/body/shell'
 import type { DayKey } from '@/lib/dates'
 import { actionClass, cardClass, fieldClass, primaryClass } from './styles'
 

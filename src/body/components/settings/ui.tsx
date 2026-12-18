@@ -1,10 +1,10 @@
 import { Check, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-export const card = 'overflow-hidden rounded-2xl border border-border bg-surface-1'
+export const card = 'overflow-hidden glass rounded-[26px]'
 export const note = 'mt-2 px-4 text-[13px] text-ink-muted'
 export const field =
-  'h-11 w-full rounded-xl border border-border bg-surface-0 px-3 text-[16px] text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60'
+  'h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60'
 export const primary =
   'flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-[16px] font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50'
 export const quiet =
