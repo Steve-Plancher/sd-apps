@@ -119,6 +119,18 @@
   --seq-4: #89b9a7;
 }
 
+/* The 3D body is a blue and red hologram on a dark panel, in every theme. */
+:root {
+  --holo-back: #02060c;
+  --holo-glow: #2fc4ff;
+  --holo-bone: #5fcfff;
+  --holo-muscle: #b80912;
+  --holo-fat: #ffb45a;
+  --holo-up: #ffd166;
+  --holo-down: #7dffcf;
+  --holo-text: #d9f3ff;
+}
+
 /* ---------------------------------------------------------------------------
    SDBT tokens: the Body workspace (branding/sdbt-v1). Same names, copper
    values. Status colours carry over from Brain. --accent-soft is for marks
@@ -218,6 +230,9 @@
   --color-warning: var(--warning);
   --color-streak-icon: var(--streak-icon);
   --color-critical: var(--critical);
+  --color-holo-back: var(--holo-back);
+  --color-holo-glow: var(--holo-glow);
+  --color-holo-text: var(--holo-text);
 }
 
 * {

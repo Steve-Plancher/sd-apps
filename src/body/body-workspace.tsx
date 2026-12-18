@@ -13,9 +13,9 @@ import type { ThemeMode } from '@/hooks/use-theme'
 import { switchWorkspace } from '@/lib/switch-workspace'
 
 const TABS: ShellTab[] = [
-  { tab: 'home', label: 'Home', href: bodyHref.home, icon: PersonStanding },
   { tab: 'training', label: 'Training', href: bodyHref.training, icon: Dumbbell },
   { tab: 'nutrition', label: 'Nutrition', href: bodyHref.nutrition, icon: Utensils },
+  { tab: 'home', label: 'Home', href: bodyHref.home, icon: PersonStanding },
   { tab: 'body', label: 'Body', href: bodyHref.body, icon: Ruler },
   { tab: 'progress', label: 'Progress', href: bodyHref.progress, icon: ChartColumn },
 ]
