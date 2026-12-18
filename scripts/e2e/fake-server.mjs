@@ -18,15 +18,42 @@ export const SESSION = {
   refresh_token: 'fake', token_type: 'bearer', expires_in: 86400, expires_at, user: USER,
 }
 
+/** Body's API, as simple as it can be: newest edit wins, one account. */
+const bodyRows = new Map()
+let seq = 0
+export const bodyServer = { rows: bodyRows, down: false }
+async function bodyApi(req, url, res) {
+  if (bodyServer.down) return res.writeHead(503).end()
+  if (!/^Bearer .+/.test(req.headers.authorization ?? '')) return res.writeHead(401).end()
+  res.setHeader('content-type', 'application/json')
+  if (url.pathname.endsWith('/rpc/sync_records')) {
+    let raw = ''
+    for await (const part of req) raw += part
+    const sent = JSON.parse(raw).p_rows
+    for (const r of sent) {
+      const k = `${r.kind}/${r.id}`
+      if (!bodyRows.has(k) || bodyRows.get(k).updated_at < r.updated_at) bodyRows.set(k, { ...r, seq: ++seq })
+    }
+    return res.end(JSON.stringify(sent.map((r) => bodyRows.get(`${r.kind}/${r.id}`))))
+  }
+  if (url.pathname.endsWith('/records')) {
+    const after = Number(url.searchParams.get('seq')?.replace('gt.', '') ?? 0)
+    return res.end(JSON.stringify([...bodyRows.values()].filter((r) => r.seq > after).sort((a, b) => a.seq - b.seq)))
+  }
+  res.end('[]')
+}
+
 export function startFakeServer(port) {
   const requests = []
   const server = createServer((req, res) => {
-    const path = new URL(req.url, 'http://x').pathname
+    const url = new URL(req.url, 'http://x')
+    const path = url.pathname
     res.setHeader('access-control-allow-origin', '*')
     res.setHeader('access-control-allow-headers', '*')
     res.setHeader('access-control-allow-methods', '*')
     if (req.method === 'OPTIONS') return res.writeHead(204).end()
     requests.push(`${req.method} ${path}`)
+    if (path.startsWith('/body/v1/')) return void bodyApi(req, url, res)
     const table = path.replace('/rest/v1/', '')
     const body =
       table === 'tasks' ? TASKS : table === 'habits' ? HABITS : table === 'user_settings' ? SETTINGS

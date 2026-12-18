@@ -46,15 +46,15 @@ Hash routes need no Vercel rewrites and keep the phone's back gesture working.
 ## Brain and Body (SDBT)
 
 One app, two workspaces. Tapping the top-left logo flips between them. The design is in
-`docs/superpowers/specs/2026-12-17-sdbt-design.md`. The first version is built; its server half is
-**written but not installed** (`supabase/body/README.md` has the steps, and each needs Steve's OK).
+`docs/superpowers/specs/2026-12-17-sdbt-design.md`. Its database and
+sync are live; the AI and reminders are **written but not installed** (`supabase/body/README.md`).
 
 - The address decides the side: `#/body/...` is Body, everything else is Brain (`src/lib/workspace.ts`).
 - `src/body/` is its own chunk. It must never import Brain's hooks or `lib/api.ts`, and Brain must never
   import Body's data. They share only the sign-in (`src/body/cloud.ts`), theme, shell and UI tokens.
 - **Body data is local-first.** `src/body/store.tsx` saves each change to localStorage at once, per account.
-  `sync.ts` sends it to Body's own database once `VITE_BODY_API_URL` is set; until then it lives only in
-  that browser, and Settings has a backup file. `src/body/types.ts` holds the stored shapes: add optional
+  `sync.ts` then sends it to Body's own database (`VITE_BODY_API_URL`), where the newest edit wins.
+  Settings also has a backup file. `src/body/types.ts` holds the stored shapes: add optional
   fields, never rename or repurpose one.
 - Weeks run Monday to Sunday (`lib/week.ts`), unlike Brain's habit week. Any day counts toward the goal.
 - Coaching is plain rules (`lib/coach.ts`), shown only in the weekly review. The AI only drafts workouts and

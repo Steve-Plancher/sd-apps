@@ -1,4 +1,4 @@
--- Run inside the `body` database, after 001_init.sql. NOT INSTALLED YET.
+-- Run inside the `body` database, after 001_init.sql. Installed 2026-12-18.
 -- Leases coordinate separate Edge workers. No meal, photo or routine data is stored.
 create table if not exists public.body_ai_leases (
   user_id uuid primary key,

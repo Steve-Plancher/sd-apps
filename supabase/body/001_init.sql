@@ -1,5 +1,5 @@
 -- SDBT's own database. Run inside the `body` database, never in Brain's.
--- NOT INSTALLED YET: see supabase/body/README.md for the order of steps.
+-- Installed 2026-12-18. Don't edit: put changes in a new numbered file.
 --
 -- Logins come from Brain's auth service: PostgREST checks the token and passes
 -- its claims along, so there is no users table here and no link to Brain's.

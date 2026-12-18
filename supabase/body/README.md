@@ -1,17 +1,26 @@
-# SDBT server setup (not installed yet)
+# SDBT's database
 
-Every step here changes Steve's server, so each needs Steve's approval first.
+**Installed on 2026-12-18** on VM210, inside Brain's Postgres server (`sdsb-db`), as the database `body`.
 
-1. Take a fresh backup of Brain and confirm it restores.
-2. Run `000_server.sql` in `postgres`, then `001_init.sql` and `002_ai_leases.sql` in the new `body` database.
-   `revoke connect ... from body_authenticator` is not enough on its own: `postgres` still lets everyone
-   connect through PUBLIC. Check which roles the stack uses, grant those, then revoke PUBLIC. Test Brain after.
-3. Add a second PostgREST container that signs in as `body_authenticator`, uses database `body`, and has
-   the same JWT secret as the main one. Route `/body/v1/` to it.
-4. Add the `body` database to `/usr/local/sbin/agency-supabase-backup`. It copies only `postgres` today.
-   Run it, then restore the copy into a scratch database and compare row counts.
-5. Copy `supabase/functions/body-ai` and `body-reminders` to the stack's functions folder. Let this server
-   reach the local AI starter (10.0.0.12:11435), which accepts only the five agents today.
-6. Run `body-reminders` every five minutes from the existing `pg_cron`, with its own secret.
-7. In Vercel, set `VITE_BODY_API_URL` and `VITE_BODY_AI_URL`. Until then the app keeps everything on the device.
-8. Create the second account by hand. Deleting an account must also call `erase_user(id)` in `body`.
+| Piece | Where |
+|---|---|
+| API | `sdsb-body-rest`, in the stack's `docker-compose.override.yml`; password `BODY_DB_PASSWORD` in its `.env` |
+| Public address | `https://sdsb-db.steveplancher.com/body/v1/` |
+| Gateway route | `body-v1` in `volumes/api/envoy/lds.template.yaml`, and the `body-rest` cluster in `cds.yaml` |
+| Tunnel | a `^/body/v1` rule for sdsb-db in `/etc/cloudflared/config.yml` |
+| Nightly backup | `supabase-backups/body/`, 7 kept; restore tested on 2026-12-18 |
+
+`000_server.sql` and `001_init.sql` + `002_ai_leases.sql` are what was run. Later changes go in new numbered files:
+`docker exec -i sdsb-db psql -U supabase_admin -d body`, then `notify pgrst, 'reload schema'`.
+
+## Keep in mind
+- `body_authenticator` can open only `body`. Everyone's default right to open `postgres` was removed and each existing
+  login named instead. **After a full restore of `postgres`, or when adding a new database login, redo that step.**
+- A Supabase stack update can replace the two gateway files. If Body stops syncing after one, put the route back.
+- Deleting an account must also run `select erase_user('<id>')` in `body`.
+
+## Not installed yet (each needs Steve's OK)
+1. AI: copy `supabase/functions/body-ai` to the stack's functions folder, let VM210 reach the local AI starter
+   (10.0.0.12:11435, which accepts only the five agents today), then set `VITE_BODY_AI_URL` in Vercel.
+2. Reminders: copy `supabase/functions/body-reminders`, give it its own secret, and run it every five minutes from `pg_cron`.
+3. A second account, created by hand.
