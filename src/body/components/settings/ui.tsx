@@ -20,13 +20,13 @@ export function LinkRow({ href, icon, children }: { href: string; icon: ReactNod
   )
 }
 
-export function CheckRow({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+export function CheckRow({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
     <label className="flex min-h-[52px] cursor-pointer items-center gap-3 px-4">
       <span className="flex-1 text-[16px] text-ink">{label}</span>
-      <input type="checkbox" checked={on} onChange={() => onChange(!on)} className="peer sr-only" />
+      <input type="checkbox" checked={on} onChange={(event) => onChange(event.target.checked)} disabled={disabled} className="peer sr-only" />
       <span aria-hidden="true"
-        className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-border-strong text-accent-ink peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/60">
+        className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-border-strong text-accent-ink peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/60 peer-disabled:opacity-50">
         {on && <Check size={15} strokeWidth={3} />}
       </span>
     </label>

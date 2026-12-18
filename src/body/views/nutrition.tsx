@@ -1,12 +1,13 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useToday } from '@/body/components/measure/use-today'
 import { ConnectedMealCapture, MealCapture, type MealDraft } from '@/body/components/nutrition/meal-capture'
 import { MealEditor } from '@/body/components/nutrition/meal-editor'
 import { MealList, MealNameSheet, RemoveMealSheet, SavedMeals } from '@/body/components/nutrition/meal-lists'
 import { Supplements } from '@/body/components/nutrition/supplements'
 import { actionClass, cardClass, fieldClass } from '@/body/components/nutrition/styles'
 import { aiConfigured } from '@/body/lib/ai'
-import { mealsOnDay, mealTotals, rankSavedMeals } from '@/body/lib/nutrition'
+import { mealFoods, mealsOnDay, mealTotals, rankSavedMeals } from '@/body/lib/nutrition'
 import { addDays, dayKey } from '@/body/lib/week'
 import { newId, useRecords, useStore } from '@/body/store'
 import type { Rec } from '@/body/types'
@@ -15,7 +16,7 @@ import type { DayKey } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 type Dialog =
-  | { kind: 'review'; id: string; draft: MealDraft; date: DayKey; at?: string }
+  | { kind: 'review'; id: string; draft: MealDraft; date: DayKey; at?: string; updatedAt?: string }
   | { kind: 'save'; id: string; meal: Rec<'meal'> }
   | { kind: 'manage'; meal: Rec<'savedMeal'> }
   | { kind: 'delete'; meal: Rec<'meal'> }
@@ -23,31 +24,6 @@ type Dialog =
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 const Capture = aiConfigured() ? ConnectedMealCapture : MealCapture
-
-function useToday() {
-  const [today, setToday] = useState(dayKey)
-  useEffect(() => {
-    let timer: number
-    function schedule(now: Date) {
-      const tomorrow = new Date(now)
-      tomorrow.setHours(24, 0, 0, 0)
-      window.clearTimeout(timer)
-      timer = window.setTimeout(refresh, tomorrow.getTime() - now.getTime())
-    }
-    function refresh() {
-      const now = new Date()
-      setToday(dayKey(now))
-      schedule(now)
-    }
-    schedule(new Date())
-    window.addEventListener('focus', refresh)
-    return () => {
-      window.clearTimeout(timer)
-      window.removeEventListener('focus', refresh)
-    }
-  }, [])
-  return today
-}
 
 function DailyTotals({ meals, isToday }: { meals: Rec<'meal'>[]; isToday: boolean }) {
   const { calories, protein } = useMemo(() => mealTotals(meals), [meals])
@@ -61,8 +37,8 @@ function DailyTotals({ meals, isToday }: { meals: Rec<'meal'>[]; isToday: boolea
         <div key={label} className="min-w-0 p-4">
           <dt className="text-[14px] font-semibold text-ink-secondary">{label}</dt>
           <dd>
-            {total.incomplete && total.value > 0 && <span className="block text-[13px] text-ink-muted">At least</span>}
-            {total.incomplete && total.value === 0 ? (
+            {total.incomplete && total.known && <span className="block text-[13px] text-ink-muted">At least</span>}
+            {total.incomplete && !total.known ? (
               <span className="text-[18px] leading-tight font-semibold text-ink-secondary">Missing</span>
             ) : (
               <>
@@ -88,11 +64,16 @@ export function NutritionView({ id: _id }: { id?: string }) {
   const [captureNotice, setCaptureNotice] = useState('')
   const [captureKey, setCaptureKey] = useState(0)
   const offlineNoticeShown = useRef(false)
+  const failedLog = useRef<{ savedId: string; date: DayKey; mealId: string } | null>(null)
 
   const today = useToday()
   const day = selectedDay && selectedDay < today ? selectedDay : today
   const dayMeals = useMemo(() => mealsOnDay(meals, day), [meals, day])
   const ranked = useMemo(() => rankSavedMeals(saved, meals), [saved, meals])
+  const logDay = () => {
+    const now = dayKey()
+    return selectedDay && selectedDay < now ? selectedDay : now
+  }
 
   function selectDay(next: DayKey) {
     if (!next || next > today) return
@@ -101,7 +82,7 @@ export function NutritionView({ id: _id }: { id?: string }) {
   }
 
   function finish(message: string) {
-    if (store.error) return false
+    if (store.error) { setNotice(''); return false }
     setDialog(null)
     setNotice(message)
     return true
@@ -139,7 +120,8 @@ export function NutritionView({ id: _id }: { id?: string }) {
           <SectionLabel>Add a meal</SectionLabel>
           <Capture
             key={captureKey}
-            onReview={(draft) => { setNotice(''); setDialog({ kind: 'review', id: newId(), draft, date: day }) }}
+            onReview={(draft, date) => { setNotice(''); setDialog({ kind: 'review', id: newId(), draft, date }) }}
+            logDay={logDay}
             onNotice={setCaptureNotice}
             onOffline={() => {
               if (offlineNoticeShown.current) return
@@ -149,8 +131,14 @@ export function NutritionView({ id: _id }: { id?: string }) {
           />
           <SavedMeals meals={ranked} onManage={(meal) => setDialog({ kind: 'manage', meal })}
             onLog={(meal) => {
-              store.put('meal', newId(), { name: meal.name, items: meal.items, source: 'saved', date: day, at: new Date().toISOString() })
-              if (!store.error) setNotice(`${meal.name} logged.`)
+              const items = mealFoods(meal.items)
+              if (!items.length) { setNotice('This saved meal has no foods to log.'); return }
+              const date = logDay()
+              const retry = failedLog.current
+              const mealId = retry?.savedId === meal.id && retry.date === date ? retry.mealId : newId()
+              store.put('meal', mealId, { name: meal.name, items, source: 'saved', date, at: new Date().toISOString() })
+              failedLog.current = store.error ? { savedId: meal.id, date, mealId } : null
+              setNotice(store.error ? '' : `${meal.name} logged.`)
             }}
           />
         </div>
@@ -158,11 +146,11 @@ export function NutritionView({ id: _id }: { id?: string }) {
           <MealList meals={dayMeals} onAction={(action, meal) => {
             if (action === 'edit') {
               const { id, name, items, source, date, at } = meal
-              setDialog({ kind: 'review', id, draft: { name, items, source }, date, at })
+              setDialog({ kind: 'review', id, draft: { name, items, source }, date, at: at || meal.updatedAt, updatedAt: meal.updatedAt })
             } else if (action === 'save') setDialog({ kind: 'save', id: newId(), meal })
             else setDialog({ kind: 'delete', meal })
           }} />
-          <Supplements day={day} onNotice={setNotice} />
+          <Supplements day={day} logDay={logDay} onNotice={setNotice} />
         </div>
       </div>
 
@@ -175,14 +163,24 @@ export function NutritionView({ id: _id }: { id?: string }) {
           day={dialog.date === today ? undefined : dialog.date}
           onClose={() => { setCaptureNotice(''); setDialog(null) }}
           onSave={(draft) => {
+            if (dialog.updatedAt) {
+              const current = store.all('meal').find(({ id }) => id === dialog.id)
+              if (current?.updatedAt !== dialog.updatedAt) return 'This meal changed while it was open. Reopen it to make your edits.'
+            }
             store.put('meal', dialog.id, {
               ...draft, date: dialog.date, at: dialog.at ?? new Date().toISOString(),
             })
-            if (!finish(dialog.at ? 'Meal updated.' : 'Meal logged.')) return false
+            if (!finish(dialog.at ? 'Meal updated.' : 'Meal logged.')) {
+              if (dialog.updatedAt) {
+                const attempted = store.all('meal').find(({ id }) => id === dialog.id)
+                if (attempted) setDialog({ ...dialog, updatedAt: attempted.updatedAt })
+              }
+              return 'This device couldn’t save the meal. Your edits are still here.'
+            }
             if (!dialog.at) setCaptureKey((previous) => previous + 1)
             setSelectedDay(dialog.date === today ? null : dialog.date)
             setCaptureNotice('')
-            return true
+            return ''
           }}
         />
       )}
@@ -197,7 +195,9 @@ export function NutritionView({ id: _id }: { id?: string }) {
       {dialog?.kind === 'manage' && (
         <MealNameSheet title="Manage saved meal" name={dialog.meal.name} onClose={() => setDialog(null)}
           onSave={(name) => {
-            store.put('savedMeal', dialog.meal.id, { name, items: dialog.meal.items })
+            const current = store.all('savedMeal').find(({ id }) => id === dialog.meal.id)
+            if (!current) return finish('This saved meal was already removed.')
+            store.put('savedMeal', current.id, { ...current, name })
             return finish('Saved meal renamed.')
           }}
           onRemove={() => setDialog({ kind: 'remove', meal: dialog.meal })}

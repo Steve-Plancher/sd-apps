@@ -9,7 +9,7 @@ export function History<T extends { id: string; date: DayKey }>({
   entries: readonly T[]
   summary: (entry: T) => string
   edit: (entry: T) => ReactNode
-  remove: (entry: T) => void
+  remove: (entry: T) => boolean
 }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -42,7 +42,7 @@ export function History<T extends { id: string; date: DayKey }>({
                     <p className="text-[15px] font-semibold text-ink">Delete this entry?</p>
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={`${secondary} text-critical`} onClick={() => {
-                        remove(entry)
+                        if (!remove(entry)) return
                         setDeleting(null)
                         setEditing(null)
                       }}>Delete entry</button>

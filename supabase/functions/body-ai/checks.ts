@@ -9,8 +9,8 @@ export const MAX_FOODS = 32
 export const MAX_EXERCISES = 8
 export const MAX_SHORT_EXERCISES = 2
 
-const EQUIPMENT = ['machine', 'cable', 'dumbbell', 'barbell', 'bodyweight'] as const
-type Equipment = (typeof EQUIPMENT)[number]
+export const EQUIPMENT = ['machine', 'cable', 'dumbbell', 'barbell', 'bodyweight'] as const
+export type Equipment = (typeof EQUIPMENT)[number]
 
 export type AiInput =
   | { action: 'meal'; text: string; photo: string | null }
@@ -75,7 +75,7 @@ export function checkInput(value: unknown): AiInput {
     fields(input, ['action', 'goal', 'note', 'weeklyVisits', 'equipment', 'age', 'safetyFlag'])
     const goal = text(input.goal, TEXT_LIMIT)
     const note = text(input.note ?? '', TEXT_LIMIT, true)
-    if (goal.length + note.length > TEXT_LIMIT || input.safetyFlag !== false) throw new Error('Routine request unavailable')
+    if (input.safetyFlag !== false) throw new Error('Routine request unavailable')
     const equipment = input.equipment
     if (!Array.isArray(equipment) || equipment.length > EQUIPMENT.length
       || [...equipment].some((item) => !EQUIPMENT.includes(item))) throw new Error('Unknown equipment')
@@ -129,10 +129,11 @@ export function checkRoutine(value: unknown, exerciseIds: ReadonlySet<string>) {
     const full = items.find((full) => full.exerciseId === item.exerciseId)
     if (!full || item.sets > full.sets || item.reps > full.reps) throw new Error('Invalid short exercise')
   }
+  const warmupMinutes = integer(plan.warmupMinutes, 0, 30)
   return {
     name: text(plan.name, ROUTINE_NAME_LIMIT),
-    warmupMinutes: integer(plan.warmupMinutes, 0, 30),
+    warmupMinutes,
     items,
-    short: { warmupMinutes: integer(short.warmupMinutes, 0, 30), items: shortItems },
+    short: { warmupMinutes: integer(short.warmupMinutes, 0, warmupMinutes), items: shortItems },
   }
 }
