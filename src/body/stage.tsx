@@ -1,11 +1,11 @@
-import { useMotionValue, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import * as m from 'motion/react-m'
 import { Suspense, useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import type { StageHandle } from '@/body/components/home/body-stage'
 import { LazyStage } from '@/body/components/home/lazy-stage'
 import type { Focus, Look, SceneState } from '@/body/components/home/scene'
 import ringData from '@/body/data/rings.json'
 import { modelHeightScale, shapeOffsets, tapeForShape, type Offsets } from '@/body/lib/shape'
+import { StageDim } from '@/components/layout/stage-shell'
+import { BOXES, useCurrentRoom, useWide } from '@/lib/room'
 import { useLocalDay, useProfile, useRecords } from '@/body/store'
 import { TAPE_SITES, type Muscle } from '@/body/types'
 
@@ -24,12 +24,8 @@ export type Cue = Partial<Pick<SceneState, 'highlight' | 'recent' | 'fat' | 'lea
   onPick?: (muscle: Muscle) => void
 }
 
-/** Phones only: how much of the screen the panels leave to the body. 'behind' is none, so it steps back into the dark. */
-export type Room = 'home' | 'tall' | 'window' | 'workout' | 'behind'
-
 const NONE: Cue = {}
 let cue: Cue = NONE
-let room: Room = 'behind'
 let scene: StageHandle | null = null
 let failedModel: 'male' | 'female' | null = null
 const listeners = new Set<() => void>()
@@ -52,20 +48,13 @@ export function useCue(next: Cue) {
   }, [next])
 }
 
-/** Set by PageTitle, or by a screen that lays out its own gap. */
-export function useRoom(next: Room) {
-  useLayoutEffect(() => {
-    if (room === next) return
-    room = next
-    changed()
-  }, [next])
-}
-
 /** True when this device can't draw the 3D body and shows a picture instead. */
 export function useStageFailed() {
   const model = useProfile()?.bodyModel === 'female' ? 'female' : 'male'
   return useSyncExternalStore(subscribe, () => failedModel) === model
 }
+
+export { useRoom } from '@/lib/room'
 
 export const stage = {
   pulse: (muscles: readonly Muscle[]) => scene?.pulse(muscles),
@@ -73,29 +62,11 @@ export const stage = {
   face: (side: 'front' | 'back') => scene?.face(side),
 }
 
-const WIDE = '(min-width: 44rem)'
-const wideQuery = () => window.matchMedia(WIDE)
-const subscribeWide = (listener: () => void) => {
-  const query = wideQuery()
-  query.addEventListener('change', listener)
-  return () => query.removeEventListener('change', listener)
-}
-/** Wide screens put the body on the left and the panels on the right. */
-export const useWide = () => useSyncExternalStore(subscribeWide, () => wideQuery().matches)
-
-const BOXES = {
-  wide: { left: 0.01, right: 0.46, top: 0.1, bottom: 0.96 },
-  home: { left: 0, right: 1, top: 0.085, bottom: 0.565 },
-  tall: { left: 0, right: 1, top: 0.085, bottom: 0.49 },
-  window: { left: 0, right: 1, top: 0.085, bottom: 0.37 },
-  workout: { left: 0, right: 1, top: 0.09, bottom: 0.28 },
-  behind: { left: 0, right: 1, top: 0.085, bottom: 0.49 },
-}
 const ignore = () => {}
 
 export function Stage() {
   const current = useSyncExternalStore(subscribe, () => cue)
-  const space = useSyncExternalStore(subscribe, () => room)
+  const space = useCurrentRoom()
   const broken = useStageFailed()
   const profile = useProfile()
   const readings = useRecords('reading')
@@ -128,18 +99,9 @@ export function Stage() {
         </Suspense>
       )}
       <div className="stage-glow pointer-events-none absolute inset-0" />
-      {!wide && <Dimmer />}
-      {!wide && <div className={`pointer-events-none absolute inset-0 bg-surface-0 transition-opacity duration-300 motion-reduce:transition-none ${space === 'behind' ? 'opacity-80' : 'opacity-0'}`} />}
+      <StageDim />
     </div>
   )
-}
-
-/** On a phone the panels slide up over the body, so it steps back into the dark as they do. */
-function Dimmer() {
-  const { scrollY } = useScroll()
-  const opacity = useTransform(scrollY, [40, 420], [0, 0.72])
-  const rest = useMotionValue(0)
-  return <m.div className="pointer-events-none absolute inset-0 bg-surface-0" style={{ opacity: useReducedMotion() ? rest : opacity }} />
 }
 
 export const ALL_RINGS = TAPE_SITES.map((site) => ({ site, trend: 'same' as const }))

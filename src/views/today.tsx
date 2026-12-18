@@ -1,12 +1,14 @@
 import { ChevronRight } from 'lucide-react'
 import { useMemo } from 'react'
-import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
+import { PageTitle, SectionLabel } from '@/components/layout/stage-shell'
 import { TaskList } from '@/components/dashboard/task-list'
 import { CheckCircle, StreakBadge } from '@/components/ui/check-circle'
 import { ProgressRing } from '@/components/ui/progress-ring'
 import type { Brain } from '@/hooks/use-brain'
 import { currentStreak, today } from '@/lib/dates'
 import { href } from '@/lib/router'
+import { dayRings } from '@/brain/rings'
+import { useRings, type RingsCue } from '@/brain/stage'
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
 
@@ -21,6 +23,8 @@ export function TodayView({ brain }: { brain: Brain }) {
       }),
     [brain.habits, brain.entriesByHabit, day],
   )
+
+  useRings(useMemo<RingsCue>(() => ({ ...dayRings(brain.habits, brain.entriesByHabit, day), label: `Growth rings. Today is the outer ring.` }), [brain.habits, brain.entriesByHabit, day]))
 
   const done = rows.filter((r) => r.done).length
   const total = rows.length
@@ -43,10 +47,11 @@ export function TodayView({ brain }: { brain: Brain }) {
     <>
       <PageTitle
         title="Today"
+        window="tall"
         subtitle={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
       />
 
-      <section className="flex items-center gap-4 rounded-2xl border border-border bg-surface-1 p-4">
+      <section className="flex items-center gap-4 glass rounded-[26px] p-4">
         <ProgressRing done={done} total={total} />
         <div className="min-w-0">
           <p className="text-[17px] font-bold text-ink">{headline}</p>
@@ -55,7 +60,7 @@ export function TodayView({ brain }: { brain: Brain }) {
       </section>
 
       <SectionLabel>Tasks</SectionLabel>
-      <section className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+      <section className="overflow-hidden glass rounded-[26px]">
         <TaskList tasks={brain.tasks} onAdd={brain.addTask} onToggle={brain.toggleTask} onRemove={brain.removeTask} />
       </section>
 
@@ -68,7 +73,7 @@ export function TodayView({ brain }: { brain: Brain }) {
       >
         Habits
       </SectionLabel>
-      <section className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+      <section className="overflow-hidden glass rounded-[26px]">
         {rows.length === 0 ? (
           <a href={href.habits} className="flex items-center justify-between px-4 py-4 text-[15px] text-accent">
             Add your first habit

@@ -16,7 +16,7 @@
 }
 
 /* ---------------------------------------------------------------------------
-   SDSB tokens — Growth Rings brand (branding/v1/final/tokens).
+   SDSB tokens, grown from the Growth Rings brand (branding/v1/final/tokens).
    Light values here; the dark blocks redefine the same names.
    Muted text and streak text are derived from the brand palette to clear
    4.5:1 on every surface; Pearl's streak orange is kept for the flame icon.
@@ -26,13 +26,13 @@
 
   --surface-0: #f7f9f6;
   --surface-1: #ffffff;
-  --surface-2: #eef3ef;
-  --border: #d7dfda;
-  --border-strong: #c0c8c3;
+  --surface-2: rgb(31 91 80 / 0.075);
+  --border: rgb(31 91 80 / 0.15);
+  --border-strong: rgb(31 91 80 / 0.34);
 
   --text-primary: #17211e;
   --text-secondary: #4d5c57;
-  --text-muted: #636f6b;
+  --text-muted: #57635f;
 
   --accent: #2f6f62;
   --accent-hover: #1f5b50;
@@ -52,73 +52,125 @@
   --seq-2: #6eaa95;
   --seq-3: #397a6b;
   --seq-4: #1f564b;
+
+  --glass-top: rgb(255 255 255 / 0.74);
+  --glass-bottom: rgb(250 253 251 / 0.8);
+  --thick-top: rgb(255 255 255 / 0.94);
+  --thick-bottom: rgb(246 250 247 / 0.96);
+  --glass-shine: rgb(255 255 255 / 0.9);
+  --glass-edge: rgb(31 91 80 / 0.1);
+  --glow: rgb(47 111 98 / 0.05);
+  --track: rgb(31 91 80 / 0.16);
+  --stack-far: rgb(220 232 225 / 0.7);
+  --stack-near: rgb(238 245 240 / 0.96);
+  --backdrop: #17211e;
+  --shadow: rgb(23 50 42 / 0.28);
+
+  --ring-line: #b4c6bd;
+  --ring-lit: #2f7d6a;
+  --ring-hot: #e0a02c;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --surface-0: #0f1714;
-    --surface-1: #16201c;
-    --surface-2: #1d2b26;
-    --border: #31413a;
-    --border-strong: #44534c;
+    --surface-0: #040706;
+    --surface-1: #101613;
+    --surface-2: rgb(214 245 230 / 0.085);
+    --border: rgb(214 245 230 / 0.11);
+    --border-strong: rgb(214 245 230 / 0.26);
 
-    --text-primary: #eef5f1;
-    --text-secondary: #b7c4be;
-    --text-muted: #87938e;
+    --text-primary: #f3f8f5;
+    --text-secondary: #c5d1cb;
+    --text-muted: #a6b6ae;
 
-    --accent: #74ae9b;
-    --accent-hover: #9ed0bd;
-    --accent-ink: #0f1714;
-    --accent-soft: #3d6b5d;
+    --accent: #5bdca4;
+    --accent-hover: #86ebbd;
+    --accent-ink: #00180d;
+    --accent-soft: #2c8f66;
 
     --good: #8ab7ff;
-    --warning: #f1a24a;
-    --streak-icon: #f1a24a;
+    --warning: #ffc24d;
+    --streak-icon: #ff9a3d;
     --critical: #ff8493;
 
-    --series-1: #74ae9b;
+    --series-1: #5bdca4;
 
     /* On dark, "more" must be the brightest step. */
-    --seq-0: #1d2b26;
-    --seq-1: #1d4f45;
-    --seq-2: #397565;
-    --seq-3: #5f9986;
-    --seq-4: #89b9a7;
+    --seq-0: #16201b;
+    --seq-1: #14503a;
+    --seq-2: #1f7d59;
+    --seq-3: #36ad7d;
+    --seq-4: #7ff0c0;
+
+    --glass-top: rgb(32 46 40 / 0.6);
+    --glass-bottom: rgb(11 17 14 / 0.74);
+    --thick-top: rgb(28 40 35 / 0.88);
+    --thick-bottom: rgb(11 17 14 / 0.94);
+    --glass-shine: rgb(226 255 241 / 0.14);
+    --glass-edge: rgb(214 245 230 / 0.08);
+    --glow: rgb(60 200 140 / 0.09);
+    --track: rgb(214 245 230 / 0.17);
+    --stack-far: rgb(32 46 40 / 0.5);
+    --stack-near: rgb(24 35 30 / 0.94);
+    --backdrop: #020403;
+  --shadow: rgb(0 0 0 / 0.85);
+
+    --ring-line: #2d4a3e;
+    --ring-lit: #4fd69b;
+    --ring-hot: #f2ffd9;
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --surface-0: #0f1714;
-  --surface-1: #16201c;
-  --surface-2: #1d2b26;
-  --border: #31413a;
-  --border-strong: #44534c;
+  --surface-0: #040706;
+  --surface-1: #101613;
+  --surface-2: rgb(214 245 230 / 0.085);
+  --border: rgb(214 245 230 / 0.11);
+  --border-strong: rgb(214 245 230 / 0.26);
 
-  --text-primary: #eef5f1;
-  --text-secondary: #b7c4be;
-  --text-muted: #87938e;
+  --text-primary: #f3f8f5;
+  --text-secondary: #c5d1cb;
+  --text-muted: #a6b6ae;
 
-  --accent: #74ae9b;
-  --accent-hover: #9ed0bd;
-  --accent-ink: #0f1714;
-  --accent-soft: #3d6b5d;
+  --accent: #5bdca4;
+  --accent-hover: #86ebbd;
+  --accent-ink: #00180d;
+  --accent-soft: #2c8f66;
 
   --good: #8ab7ff;
-  --warning: #f1a24a;
-  --streak-icon: #f1a24a;
+  --warning: #ffc24d;
+  --streak-icon: #ff9a3d;
   --critical: #ff8493;
 
-  --series-1: #74ae9b;
+  --series-1: #5bdca4;
 
-  --seq-0: #1d2b26;
-  --seq-1: #1d4f45;
-  --seq-2: #397565;
-  --seq-3: #5f9986;
-  --seq-4: #89b9a7;
+  /* On dark, "more" must be the brightest step. */
+  --seq-0: #16201b;
+  --seq-1: #14503a;
+  --seq-2: #1f7d59;
+  --seq-3: #36ad7d;
+  --seq-4: #7ff0c0;
+
+  --glass-top: rgb(32 46 40 / 0.6);
+  --glass-bottom: rgb(11 17 14 / 0.74);
+  --thick-top: rgb(28 40 35 / 0.88);
+  --thick-bottom: rgb(11 17 14 / 0.94);
+  --glass-shine: rgb(226 255 241 / 0.14);
+  --glass-edge: rgb(214 245 230 / 0.08);
+  --glow: rgb(60 200 140 / 0.09);
+  --track: rgb(214 245 230 / 0.17);
+  --stack-far: rgb(32 46 40 / 0.5);
+  --stack-near: rgb(24 35 30 / 0.94);
+  --backdrop: #020403;
+  --shadow: rgb(0 0 0 / 0.85);
+
+  --ring-line: #2d4a3e;
+  --ring-lit: #4fd69b;
+  --ring-hot: #f2ffd9;
 }
 
 /* The 3D body is a blue and red hologram on a dark panel, in every theme. */
@@ -185,6 +237,8 @@
   --track: rgb(214 226 245 / 0.17);
   --stack-far: rgb(34 39 48 / 0.5);
   --stack-near: rgb(26 30 38 / 0.94);
+  --backdrop: #040507;
+  --shadow: rgb(0 0 0 / 0.85);
 }
 
 /* Light panels, when Body follows a light Appearance (src/body/look.ts). Only the panels
@@ -305,7 +359,7 @@ body {
 }
 
 /* ---------------------------------------------------------------------------
-   Body's glass. The 3D body is always behind it, so text needs the tint as
+   The app's glass, on both sides. The stage is always behind it, so text needs the tint as
    well as the blur. Never put glass inside glass: the inner one has nothing
    to blur.
 --------------------------------------------------------------------------- */
@@ -314,7 +368,7 @@ body {
   box-shadow:
     inset 0 1px 0 var(--glass-shine),
     inset 0 0 0 1px var(--glass-edge),
-    0 20px 40px -24px rgb(0 0 0 / 0.8);
+    0 20px 40px -24px var(--shadow);
   backdrop-filter: blur(22px) saturate(1.5);
 }
 
@@ -324,12 +378,12 @@ body {
   box-shadow:
     inset 0 1px 0 var(--glass-shine),
     inset 0 0 0 1px var(--glass-edge),
-    0 24px 60px -20px rgb(0 0 0 / 0.9);
+    0 24px 60px -20px var(--shadow);
   backdrop-filter: blur(28px) saturate(1.5);
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  [data-workspace='body'] :is(.glass, .glass-thick) {
+  :is(.glass, .glass-thick) {
     background: var(--surface-1);
     backdrop-filter: none;
   }
@@ -338,22 +392,22 @@ body {
 .stage-glow {
   background:
     radial-gradient(70% 34% at 50% 62%, var(--glow), transparent 70%),
-    linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--holo-back) 55%, transparent));
+    linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--surface-0) 55%, transparent));
 }
 
 .stage-text {
-  text-shadow: 0 1px 22px color-mix(in srgb, var(--holo-back) 85%, transparent);
+  text-shadow: 0 1px 22px color-mix(in srgb, var(--surface-0) 85%, transparent);
 }
 
 .stage-veil {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--holo-back) 97%, transparent), color-mix(in srgb, var(--holo-back) 88%, transparent) 62%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-0) 97%, transparent), color-mix(in srgb, var(--surface-0) 88%, transparent) 62%, transparent);
 }
 
 @media (min-width: 44rem) {
   .stage-glow {
     background:
       radial-gradient(34% 42% at 24% 88%, var(--glow), transparent 70%),
-      linear-gradient(90deg, transparent 38%, color-mix(in srgb, var(--holo-back) 50%, transparent) 62%);
+      linear-gradient(90deg, transparent 38%, color-mix(in srgb, var(--surface-0) 50%, transparent) 62%);
   }
 }
 
@@ -369,7 +423,7 @@ body {
   height: 44px;
 }
 
-/* Gaps between panels belong to the body: drag it, pinch it, tap a muscle. */
+/* Gaps between panels belong to the stage: drag it, pinch it, tap it. */
 .over-stage,
 .over-stage [data-gap] {
   pointer-events: none;
@@ -386,9 +440,9 @@ body {
   pointer-events: none;
 }
 
-/* Body's movement is in src/body/motion.tsx. Only its colour changes live here. */
+/* Movement is in src/components/motion.tsx. Only its colour changes live here. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-workspace='body'] :is(main, nav, dialog) :is(button, a[class]):not(:disabled) {
+  :is(main, nav, dialog) :is(button, a[class]):not(:disabled) {
     transition:
       background-color 140ms,
       border-color 140ms,

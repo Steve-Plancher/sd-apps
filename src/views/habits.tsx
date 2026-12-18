@@ -1,6 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
+import { PageTitle, SectionLabel } from '@/components/layout/stage-shell'
 import { Button } from '@/components/ui/button'
 import { StreakBadge } from '@/components/ui/check-circle'
 import type { Brain } from '@/hooks/use-brain'
@@ -43,11 +43,11 @@ export function HabitsView({ brain }: { brain: Brain }) {
 
       <SectionLabel>This week</SectionLabel>
       {brain.habits.length === 0 ? (
-        <p className="rounded-2xl border border-border bg-surface-1 px-4 py-6 text-center text-[15px] text-ink-muted">
+        <p className="glass rounded-[26px] px-4 py-6 text-center text-[15px] text-ink-muted">
           No habits yet. Add one above and your streak starts today.
         </p>
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-1">
+        <ul className="divide-y divide-border overflow-hidden glass rounded-[26px]">
           {brain.habits.map((habit) => {
             const ticked = brain.entriesByHabit.get(habit.id) ?? new Set<string>()
             return (

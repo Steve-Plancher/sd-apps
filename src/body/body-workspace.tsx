@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChartColumn, Dumbbell, PersonStanding, Ruler, Utensils } from 'lucide-react'
 import { ErrorBoundary } from '@/body/components/error-boundary'
 import { getToken } from '@/body/cloud'
-import { BodyMotion, PageIn, useTabPop } from '@/body/motion'
+import { AppMotion, PageIn, useTabPop } from '@/body/motion'
 import { bodyHref, useBodyRoute } from '@/body/router'
 import { BodyStoreProvider, openBodyStore, useProfile, useStore, useStoreError } from '@/body/store'
 import { bodyApiUrl, startSync, type SyncState } from '@/body/sync'
@@ -15,7 +15,7 @@ import { SetupView } from '@/body/views/setup'
 import { TrainingView } from '@/body/views/training'
 import { usePanels } from '@/body/look'
 import { BodyShell } from '@/body/shell'
-import type { ShellTab } from '@/components/layout/app-shell'
+import type { ShellTab } from '@/components/layout/stage-shell'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { switchWorkspace } from '@/lib/switch-workspace'
 
@@ -44,7 +44,7 @@ export const prepareBody = (userId: string) => openBodyStore(userId)
 export default function BodyWorkspace({ userId, ...props }: Props) {
   return (
     <BodyStoreProvider userId={userId}>
-      <BodyMotion><Shell userId={userId} {...props} /></BodyMotion>
+      <AppMotion><Shell userId={userId} {...props} /></AppMotion>
     </BodyStoreProvider>
   )
 }

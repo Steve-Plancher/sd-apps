@@ -1,7 +1,7 @@
 import { Bell, BellOff, Check, ChevronRight, History, Share, Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AccountCard, AppearancePicker, VersionFooter } from '@/components/settings/shared'
-import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
+import { PageTitle, SectionLabel } from '@/components/layout/stage-shell'
 import type { Settings } from '@/hooks/use-settings'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { REMINDER_OFFSETS, type ReminderOffset } from '@/lib/api'
@@ -38,7 +38,7 @@ export function SettingsView({ settings, mode, onMode, email, onSignOut }: Props
       <NotificationsCard />
 
       <SectionLabel>Remind me about tasks</SectionLabel>
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-1">
+      <ul className="divide-y divide-border overflow-hidden glass rounded-[26px]">
         {REMINDER_OFFSETS.map((offset) => {
           const on = settings.settings.reminder_offsets.includes(offset)
           return (
@@ -71,7 +71,7 @@ export function SettingsView({ settings, mode, onMode, email, onSignOut }: Props
         For open tasks with a due date. Tick as many as you like — each one sends its own reminder.
       </p>
 
-      <div className="mt-3 flex min-h-[52px] items-center gap-3 rounded-2xl border border-border bg-surface-1 px-4">
+      <div className="mt-3 flex min-h-[52px] items-center gap-3 glass rounded-[26px] px-4">
         <label htmlFor="default-time" className="flex-1 text-[16px] text-ink">
           Tasks with no time are due at
         </label>
@@ -93,7 +93,7 @@ export function SettingsView({ settings, mode, onMode, email, onSignOut }: Props
       <SectionLabel>History</SectionLabel>
       <a
         href={href.history}
-        className="flex min-h-[52px] items-center gap-3 rounded-2xl border border-border bg-surface-1 px-4"
+        className="flex min-h-[52px] items-center gap-3 glass rounded-[26px] px-4"
       >
         <History size={20} className="text-accent" aria-hidden="true" />
         <span className="flex-1 text-[16px] text-ink">Completed tasks</span>
@@ -135,7 +135,7 @@ function NotificationsCard() {
     }
   }
 
-  const card = 'rounded-2xl border border-border bg-surface-1 p-4'
+  const card = 'glass rounded-[26px] p-4'
 
   if (support === 'ios-needs-home-screen') {
     return (

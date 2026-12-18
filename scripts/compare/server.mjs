@@ -9,6 +9,8 @@ import { createReadStream, existsSync, readdirSync, readFileSync, statSync } fro
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { brainServer } from '../e2e/fake-brain.mjs'
+import { sampleBrain } from './sample-brain.mjs'
 import { bodyServer, SESSION, startFakeServer } from '../e2e/fake-server.mjs'
 
 const { sampleRecords } = await import(process.env.SMALL_DATA ? './small-data.mjs' : './sample-data.mjs')
@@ -21,6 +23,7 @@ const SQUEEZE = new Set(['.html', '.js', '.css', '.svg', '.ttf', '.webmanifest']
 
 let seq = 0
 for (const row of sampleRecords()) bodyServer.rows.set(`${row.kind}/${row.id}`, { ...row, seq: --seq + 1000 })
+if (!process.env.SMALL_DATA) brainServer.reset(sampleBrain())
 await startFakeServer(API)
 
 // The made-up person has an account of their own, so data from an earlier comparison can't mix in.

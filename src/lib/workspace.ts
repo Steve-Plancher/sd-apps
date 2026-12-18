@@ -15,7 +15,7 @@ export const useWorkspace = (): Workspace => useSyncExternalStore(subscribe, () 
 
 /** Browser bar colours, matching --surface-0 in index.css (and Brain's tags in index.html). */
 const BAR: Record<Workspace, { light: string; dark: string }> = {
-  brain: { light: '#f7f9f6', dark: '#0f1714' },
+  brain: { light: '#f7f9f6', dark: '#040706' },
   // Body is dark in both themes.
   body: { light: '#040507', dark: '#040507' },
 }
