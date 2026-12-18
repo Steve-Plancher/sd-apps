@@ -1,6 +1,7 @@
 import { Check, ChevronRight, Layers, Play, Ruler } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { ExerciseMedia, ExerciseSteps, hasVideo, Sheet } from '@/body/components/exercise-media'
+import { GettingStarted } from '@/body/components/home/getting-started'
 import { WeekMarks } from '@/body/components/home/week-marks'
 import { useToday } from '@/body/components/measure/use-today'
 import { exercisesFor, type Exercise } from '@/body/data/exercises'
@@ -147,6 +148,8 @@ export function HomeView(_props: { id?: string }) {
         </p>
         {failed && <p className="mt-2 text-[14px] text-ink-secondary">3D isn’t available on this device, so this is a picture. The muscle list below works the same.</p>}
       </section>
+
+      <GettingStarted />
 
       <div className="px-1 empty:hidden">
       {(layers.includes('fat') || layers.includes('lean')) && estimate && (
