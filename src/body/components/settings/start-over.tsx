@@ -49,7 +49,7 @@ function EraseSheet({ download, onClose }: { download: DownloadBackup; onClose: 
 
   return (
     <Sheet title="Start over" onClose={() => { if (!busy) onClose() }}>
-      <p className="text-[15px] text-ink-secondary">This erases everything in SDBT: workouts, meals, sleep, measurements, photos and your setup, on all your devices. SDSB isn't touched.</p>
+      <p className="text-[15px] text-ink-secondary">This erases everything in SDBT: workouts, meals, sleep, measurements, photos and your setup, on all your devices. SDSB isn’t touched.</p>
       <button type="button" onClick={saveBackup} disabled={busy !== null}
         className={cn(quiet, 'my-2 -ml-3 px-3 focus-visible:outline-2 focus-visible:outline-accent')}>
         <Download size={18} aria-hidden="true" /> Download a backup first

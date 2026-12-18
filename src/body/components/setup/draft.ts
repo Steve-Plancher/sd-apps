@@ -7,7 +7,7 @@ import { TAPE_SITES, type LengthUnit, type Reading, type TapeSite } from '@/body
 import type { DayKey } from '@/lib/dates'
 
 export const QUESTION = {
-  welcome: "Let's set up SDBT",
+  welcome: "Let’s set up SDBT",
   goal: 'What do you want most?',
   gender: 'Which are you?',
   bodyModel: 'Which 3D body should the app show?',

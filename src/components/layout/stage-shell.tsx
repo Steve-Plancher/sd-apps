@@ -26,7 +26,7 @@ export function StageShell({ tabs, active, settingsHref, onSwitch, children, sta
             className="pointer-events-auto mr-auto -ml-2 flex h-11 cursor-pointer items-center rounded-xl px-2 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             {logo}
           </button>
-          <nav aria-label="Sections" className="glass pointer-events-auto hidden rounded-full p-1 split:flex">
+          {tabs.length > 0 && <nav aria-label="Sections" className="glass pointer-events-auto hidden rounded-full p-1 split:flex">
             <LayoutGroup id="top">
               {tabs.map(({ tab, label, href }) => (
                 <a key={tab} href={href} aria-current={active === tab ? 'page' : undefined}
@@ -37,7 +37,7 @@ export function StageShell({ tabs, active, settingsHref, onSwitch, children, sta
                 </a>
               ))}
             </LayoutGroup>
-          </nav>
+          </nav>}
           <a href={settingsHref} aria-label="Settings" aria-current={active === 'settings' ? 'page' : undefined}
             className={cn('glass pointer-events-auto flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent',
               active === 'settings' ? 'text-accent' : 'text-ink-secondary hover:text-ink')}>
@@ -50,7 +50,7 @@ export function StageShell({ tabs, active, settingsHref, onSwitch, children, sta
         {children}
       </main>
 
-      <nav aria-label="Sections" className="glass-thick fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),0.75rem)] z-40 rounded-[28px] p-1.5 split:hidden">
+      {tabs.length > 0 && <nav aria-label="Sections" className="glass-thick fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),0.75rem)] z-40 rounded-[28px] p-1.5 split:hidden">
         <LayoutGroup id="dock">
           <div className="flex h-[54px]">
             {tabs.map(({ tab, label, href, icon: Icon }) => (
@@ -64,7 +64,7 @@ export function StageShell({ tabs, active, settingsHref, onSwitch, children, sta
             ))}
           </div>
         </LayoutGroup>
-      </nav>
+      </nav>}
     </div>
   )
 }
