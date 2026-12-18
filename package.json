@@ -24,7 +24,8 @@
     "test:brain-db": "esbuild scripts/check-brain-database.ts --bundle --platform=node --format=esm --external:@electric-sql/pglite --outfile=node_modules/.tmp/check-brain-database.mjs --log-level=error && node node_modules/.tmp/check-brain-database.mjs",
     "test:e2e": "node scripts/e2e/switch.mjs && node scripts/e2e/brain.mjs && node scripts/e2e/body.mjs && E2E_SYNC=1 node scripts/e2e/sync.mjs && node scripts/e2e/offline.mjs",
     "release": "bash scripts/release.sh",
-    "test:rings": "esbuild scripts/check-rings.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-rings.mjs --log-level=error && TZ=America/New_York node node_modules/.tmp/check-rings.mjs"
+    "test:rings": "esbuild scripts/check-rings.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-rings.mjs --log-level=error && TZ=America/New_York node node_modules/.tmp/check-rings.mjs",
+    "pictures": "vite build --config scripts/compare/vite.config.ts --configLoader runner --outDir node_modules/.tmp/shots --emptyOutDir && node scripts/pictures.mjs && node scripts/demo.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
