@@ -46,17 +46,29 @@ Hash routes need no Vercel rewrites and keep the phone's back gesture working.
 ## Brain and Body (SDBT)
 
 One app, two workspaces. Tapping the top-left logo flips between them. The design is in
-`docs/superpowers/specs/2026-12-17-sdbt-design.md`; stage 1 (switch and empty Body tabs) is built.
+`docs/superpowers/specs/2026-12-17-sdbt-design.md`. The first version is built; its server half is
+**written but not installed** (`supabase/body/README.md` has the steps, and each needs Steve's OK).
 
 - The address decides the side: `#/body/...` is Body, everything else is Brain (`src/lib/workspace.ts`).
-- `src/body/` is Body and loads as its own chunk. It must never import Brain's hooks or `lib/api.ts`,
-  and Brain must never import Body's data.
-- `src/brain-workspace.tsx` holds Brain. Its data stays loaded while Body shows; its views don't.
-- Body's palette is the `[data-workspace='body']` block in `src/index.css`, with the same token names.
-- `src/lib/switch-workspace.ts` runs the flip as a View Transition: instant with reduced motion or
-  in browsers without support.
-- `npm run test:workspace` checks addresses. `npm run test:e2e` drives Chromium against a fake
-  server with made-up data, so it never touches the live database.
+- `src/body/` is its own chunk. It must never import Brain's hooks or `lib/api.ts`, and Brain must never
+  import Body's data. They share only the sign-in (`src/body/cloud.ts`), theme, shell and UI tokens.
+- **Body data is local-first.** `src/body/store.tsx` saves each change to localStorage at once, per account.
+  `sync.ts` sends it to Body's own database once `VITE_BODY_API_URL` is set; until then it lives only in
+  that browser, and Settings has a backup file. `src/body/types.ts` holds the stored shapes: add optional
+  fields, never rename or repurpose one.
+- Weeks run Monday to Sunday (`lib/week.ts`), unlike Brain's habit week. Any day counts toward the goal.
+- Coaching is plain rules (`lib/coach.ts`), shown only in the weekly review. The AI only drafts workouts and
+  meals, through `supabase/functions/body-ai` to the local model. There is no outside AI, ever.
+- `data/exercises.ts` is the checked list; nothing else can be planned or suggested. Media comes from wger.
+- The 3D body: `components/home/scene.ts` draws it; `scripts/body3d/build.mjs` rebuilds the models and
+  `data/rings.json`. No floor, rings underfoot, skin grid or genitals (Steve's call). Its lats, abs, biceps
+  and triceps are CC BY-SA, so the Credits page must keep its credit and download links.
+- Body fat is an estimate, shown as a range and never for under-18s. Say "size change", never "muscle gained".
+- Body's palette is the `[data-workspace='body']` block in `src/index.css`; `--holo-*` is the 3D body.
+
+Checks: `npm run test:body` (logic, plus the real schema in an in-memory Postgres), `npm run test:workspace`,
+and `npm run test:e2e` (Chromium against a fake server with made-up data, never the live database). Codex's
+sandbox can't start Chromium, so run the browser tests from the main session.
 
 ## Security model
 

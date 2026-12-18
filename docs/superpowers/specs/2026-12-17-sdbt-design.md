@@ -34,6 +34,7 @@ on a dark panel in both modes.
   off; the second account is created by hand, with Steve's go-ahead.
 - First-time setup is required: goal, weekly visits, age, height, gender, weight, and tape
   measurements (neck, waist, hips, chest, upper arm, wrist, thigh, calf). **(list is my call)**
+  Asks for a birthday, not an age. Male or Female picks the 3D body; Other asks which one to show.
 - **"How to measure" button** beside every tape measurement, in setup and in the Body tab. It opens
   a photo of the tape in place, the tape line drawn on the person's own 3D body, and 2 or 3 short
   steps. Closing it returns to the same field with nothing lost.
@@ -41,7 +42,7 @@ on a dark panel in both modes.
   - They show men only, so the line on the female 3D body covers women. **(my call)**
   - Steps are rewritten in plain words for measuring alone or with help.
   - Waist follows the body-fat formula: at the navel for men, at the narrowest point for women.
-- Setup also asks which 3D body to show, and units: lb or kg, in or cm. **(my call)**
+- Units are one choice: US (lb, ft, in) or metric (kg, cm).
 - **Sharing:** visits and workouts can be shared only when both people turn it on, using a code.
   Either can stop it at any time. Body data, food, sleep and reasons are never shared.
 
