@@ -4,6 +4,7 @@
 import { clientsClaim } from 'workbox-core'
 import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { pushPayload, pushTarget } from '@/lib/push-payload'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -37,28 +38,29 @@ self.addEventListener('message', (event) => {
 /* ---------------------------------- reminders ---------------------------------- */
 
 self.addEventListener('push', (event) => {
-  let data: { title?: string; body?: string; tag?: string; url?: string } = {}
+  let payload: unknown
   try {
-    data = event.data ? event.data.json() : {}
+    payload = event.data?.json()
   } catch {
-    data = { title: 'SDSB', body: event.data ? event.data.text() : '' }
+    payload = { body: event.data?.text() }
   }
+  const data = pushPayload(payload, self.location.origin)
   // A gym reminder carries the gym app's logo.
-  const icon = data.url?.includes('#/body') ? '/brand/sdbt-light-192.png' : '/brand/icon-192.png'
+  const icon = data.url.startsWith('/#/body') ? '/brand/sdbt-light-192.png' : '/brand/icon-192.png'
   event.waitUntil(
-    self.registration.showNotification(data.title || 'SDSB', {
-      body: data.body || '',
+    self.registration.showNotification(data.title, {
+      body: data.body,
       tag: data.tag,
       icon,
       badge: icon,
-      data: { url: data.url || '/#/today' },
+      data: { url: data.url },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL(event.notification.data?.url || '/#/today', self.location.origin).href
+  const url = new URL(pushTarget(event.notification.data?.url, self.location.origin), self.location.origin).href
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })

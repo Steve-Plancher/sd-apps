@@ -18,10 +18,16 @@ const before = new Map(memory)
 
 let a = await BodyStore.open('a')
 check('everything is copied', [hours(a), a.all('profile').length], [{ n1: 7, n2: 6 }, 1])
-check('unsent changes are still unsent', (await a.unsent(10)).map((r) => r.id), ['n2'])
+check('unsent changes are still unsent', (await a.unsent(10)).map((r) => r.id), ['gone', 'n2'])
 check('a deleted record stays deleted, and its marker is kept', [hours(a).gone, (await a.backup()).records.sleep.find((r) => r.id === 'gone')?.deleted], [undefined, true])
 check('syncing carries on from the same place', a.cursor, 42)
-check('the original is untouched', [...memory], [...before])
+const original = JSON.parse(before.get('sdbt:a:sleep')!)
+const retained = JSON.parse(memory.get('sdbt:a:sleep')!)
+check('legacy deletion payload is cleaned and all other legacy records stay intact',
+  [retained.gone.data, retained.n1, retained.n2, memory.get('sdbt:a:profile')],
+  [{}, original.n1, original.n2, before.get('sdbt:a:profile')])
+check('the legacy tombstone is queued with an empty payload',
+  (await a.unsent(10)).find((r) => r.id === 'gone')?.data, {})
 check('accounts stay apart', [hours(a).theirs, hours(await BodyStore.open('b'))], [undefined, { theirs: 9 }])
 
 await a.put('sleep', 'n1', { date: '2026-12-01', hours: 8, quality: 4 })
@@ -39,6 +45,7 @@ a.close()
 
 // The copy stops half way: the browser closes, or the device is full.
 device().use()
+memory.set('sdbt:a:sleep', list(row('n1', 7, at(1)), row('n2', 6, at(1)), row('n3', 4, at(2))))
 const broken = bodyDb('a')
 const { copyFromLocalStorage } = await import('@/body/copy-local')
 await broken.open()

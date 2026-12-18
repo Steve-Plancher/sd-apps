@@ -1,8 +1,9 @@
 import { liveQuery, type Subscription } from 'dexie'
 import { createContext, lazy, Suspense, use, useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react'
-import { copyFromLocalStorage, validRow } from '@/body/copy-local'
+import { copyFromLocalStorage, scrubTombstone } from '@/body/copy-local'
 import { STARTER } from '@/body/data/starter'
 import { bodyDb, type BodyDb, type Row, type StoredRow } from '@/body/db'
+import { backupRow, fitsRecordData, object, validRecordId } from '@/body/lib/valid-record'
 import { dayKey } from '@/body/lib/week'
 import type { ServerRow } from '@/body/sync'
 import { KINDS, type Kind, type Rec, type Records } from '@/body/types'
@@ -10,8 +11,6 @@ import { KINDS, type Kind, type Rec, type Records } from '@/body/types'
 const SAVE_ERROR = 'This device couldn’t save the last change. Try again.'
 const READ_ERROR = 'Saved records on this device couldn’t be read.'
 const DAMAGED = 'Some saved data on this device could not be read. A copy was kept.'
-const object = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** Defaults for records saved before these fields were present. Stored data is left intact. */
 function recordView<K extends Kind>(kind: K, row: Row): Rec<K> {
@@ -68,7 +67,19 @@ export class BodyStore {
     try {
       await store.db.open()
       if (await copyFromLocalStorage(store.db, userId)) store.error = DAMAGED
-      const [rows, cursor] = await Promise.all([store.db.records.toArray(), store.db.meta.get('cursor')])
+      const [rows, cursor] = await Promise.all([
+        store.db.transaction('rw', store.db.records, async () => {
+          const changed: StoredRow[] = []
+          const rows = (await store.db.records.toArray()).map((row) => {
+            const scrubbed = scrubTombstone(row)
+            if (scrubbed !== row) changed.push(scrubbed)
+            return scrubbed
+          })
+          await store.db.records.bulkPut(changed)
+          return rows
+        }),
+        store.db.meta.get('cursor'),
+      ])
       for (const kind of KINDS) store.show(kind, rows.filter((row) => row.kind === kind))
       store.savedCursor = Number(cursor?.value) || 0
       // After the first screen has drawn. The first look at each list catches anything that changed meanwhile.
@@ -151,7 +162,7 @@ export class BodyStore {
         if (data === null) return null
         const updatedAt = new Date(Math.max(Date.now(), row ? Date.parse(row.updatedAt) + 1 : 0)).toISOString()
         const next: StoredRow = data === 'delete'
-          ? { kind, id, data: row?.data, updatedAt, dirty: true, deleted: true }
+          ? { kind, id, data: {}, updatedAt, dirty: true, deleted: true }
           : { kind, id, updatedAt, dirty: true, data: withoutMetadata(data) }
         await this.db.records.put(next)
         return next
@@ -247,10 +258,10 @@ export class BodyStore {
     return this.savedCursor
   }
 
-  hasUnsent = () => KINDS.some((kind) => [...this.tables.get(kind)?.values() ?? []].some((row) => row.dirty))
+  hasUnsent = () => KINDS.some((kind) => [...this.tables.get(kind)?.values() ?? []].some(sendable))
 
   async unsent(limit: number): Promise<ServerRow[]> {
-    const rows = await this.db.records.filter((row) => row.dirty).limit(limit).toArray()
+    const rows = await this.db.records.filter(sendable).limit(limit).toArray()
     return rows.map((r) => ({ kind: r.kind, id: r.id, data: r.data, deleted: !!r.deleted, updated_at: r.updatedAt }))
   }
 
@@ -261,7 +272,7 @@ export class BodyStore {
       const submitted = sent.get(JSON.stringify([row.kind, row.id]))
       if (!mine?.dirty || !submitted || mine.updatedAt !== submitted.updated_at ||
         !!mine.deleted !== submitted.deleted || JSON.stringify(mine.data) !== JSON.stringify(submitted.data)) return null
-      return serverRow(row)
+      return scrubTombstone(serverRow(row))
     })
   }
 
@@ -270,7 +281,7 @@ export class BodyStore {
     const cursor = Math.max(this.savedCursor, ...rows.map((r) => r.seq))
     const count = await this.merge(rows, (row, mine) => {
       const next = serverRow(row)
-      return mine && mine.updatedAt >= next.updatedAt ? null : next
+      return mine && mine.updatedAt >= next.updatedAt ? null : scrubTombstone(next)
     }, cursor)
     this.savedCursor = cursor
     return count
@@ -313,32 +324,58 @@ export class BodyStore {
     return {
       app: 'sdbt', version: 1, savedAt: new Date().toISOString(),
       records: Object.fromEntries(KINDS.map((kind) => [kind,
-        rows.filter((row) => row.kind === kind).map(({ kind: _kind, ...row }) => row)])),
+        rows.filter((row) => row.kind === kind).map(({ kind: _kind, ...row }) => row.deleted ? { ...row, data: {} } : row)])),
     }
   }
 
-  /** Add a backup to what's here. The newer copy of each record wins. */
-  async restore(file: unknown): Promise<number> {
+  /** Validate the whole file and count changes without saving them. */
+  async previewRestore(file: unknown): Promise<RestorePreview> {
     if (!object(file) || file.app !== 'sdbt' || file.version !== 1 || !object(file.records)) {
       throw new Error('That isn’t an SDBT backup file.')
     }
-    const records = file.records
-    const rows = KINDS.flatMap((kind) => {
-      const entries = records[kind]
-      return (Array.isArray(entries) ? entries : []).filter(validRow)
-        .map((r) => ({ kind, id: r.id, data: r.data, deleted: !!r.deleted, updated_at: r.updatedAt }))
-    })
-    try {
-      return await this.merge(rows, (row, mine) => {
-        const next = serverRow(row)
-        return mine && mine.updatedAt >= next.updatedAt ? null : { ...next, dirty: true }
-      })
-    } catch {
-      // The banner says it couldn't save.
-      return 0
+    const now = Date.now()
+    let skipped = 0
+    const incoming = new Map<string, ServerRow>()
+    for (const [name, entries] of Object.entries(file.records)) {
+      const kind = KINDS.find((kind) => kind === name)
+      if (!Array.isArray(entries)) { skipped++; continue }
+      if (!kind) { skipped += entries.length; continue }
+      for (const entry of entries) {
+        const row = backupRow(kind, entry, now)
+        if (!row) { skipped++; continue }
+        const key = `${kind}/${row.id}`
+        const prior = incoming.get(key)
+        if (!prior || prior.updated_at < row.updatedAt) {
+          incoming.set(key, { kind, id: row.id, data: row.data, deleted: !!row.deleted, updated_at: row.updatedAt })
+        }
+      }
     }
+    const rows = [...incoming.values()]
+    const existing = await this.db.records.bulkGet(rows.map(({ kind, id }) => [kind, id]))
+    let added = 0
+    const removals = new Set<ServerRow>()
+    const changes = rows.filter((row, index) => {
+      const mine = existing[index]
+      if (mine && mine.updatedAt >= row.updated_at) return false
+      if (!row.deleted) added++
+      else if (mine && !mine.deleted) removals.add(row)
+      return true
+    })
+    return { rows: changes, added, removed: removals.size, removals, skipped }
+  }
+
+  /** Recheck timestamps in the write transaction so edits made during preview win. */
+  restorePreview(preview: RestorePreview): Promise<number> {
+    return this.merge(preview.rows, (row, mine) => {
+      if (mine && mine.updatedAt >= row.updated_at) return null
+      if (row.deleted && mine && !mine.deleted && !preview.removals.has(row)) return null
+      return { ...serverRow(row), dirty: true }
+    })
   }
 }
+
+const sendable = (row: StoredRow) =>
+  row.dirty && KINDS.includes(row.kind) && validRecordId(row.id) && fitsRecordData(row.data) && Number.isFinite(Date.parse(row.updatedAt))
 
 const same = (a: StoredRow | undefined, b: StoredRow) =>
   a?.updatedAt === b.updatedAt && a.dirty === b.dirty && a.deleted === b.deleted
@@ -352,6 +389,14 @@ const serverRow = (row: ServerRow): StoredRow => ({
   kind: row.kind, id: row.id, updatedAt: new Date(row.updated_at).toISOString(), dirty: false, data: row.data,
   ...(row.deleted && { deleted: true as const }),
 })
+
+export type RestorePreview = {
+  rows: ServerRow[]
+  removals: Set<ServerRow>
+  added: number
+  removed: number
+  skipped: number
+}
 
 export type Backup = { app: 'sdbt'; version: 1; savedAt: string; records: Record<string, Row[]> }
 
