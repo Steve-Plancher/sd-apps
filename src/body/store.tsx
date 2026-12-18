@@ -197,6 +197,52 @@ export class BodyStore {
       row && !row.deleted && (!allowed || allowed(recordView(kind, row))) ? 'delete' : null)
   }
 
+  async eraseAll(): Promise<boolean> {
+    const prefix = `sdbt:${this.userId}:`
+    const drafts = ['setup-draft', 'setup-draft-v1', 'setup-draft-v2', 'setup-draft-v3']
+    const removed: { storage: Storage; key: string; value: string }[] = []
+    try {
+      const saved = await this.db.transaction('rw', this.db.records, this.db.photos, async () => {
+        const rows = await this.db.records.toArray()
+        const now = Date.now()
+        const tombstones = rows.filter((row) => !row.deleted).map(({ kind, id, updatedAt }): StoredRow => ({
+          kind, id, data: {}, updatedAt: new Date(Math.max(now, Date.parse(updatedAt) + 1)).toISOString(),
+          dirty: true, deleted: true,
+        }))
+        await this.db.records.bulkPut(tombstones)
+        await this.db.photos.clear()
+
+        // An old copy can be imported again on the next open.
+        const copies = [[localStorage, [...KINDS, ...drafts]], [globalThis.sessionStorage, drafts]] as const
+        for (const [storage, suffixes] of copies) {
+          if (!storage) continue
+          for (const suffix of suffixes) {
+            const key = prefix + suffix
+            const value = storage.getItem(key)
+            if (value === null) continue
+            storage.removeItem(key)
+            removed.push({ storage, key, value })
+          }
+        }
+        return [...rows.filter((row) => row.deleted), ...tombstones]
+      })
+      this.apply(saved)
+      this.error = null
+      return true
+    } catch {
+      // Web Storage is outside Dexie's rollback.
+      for (const { storage, key, value } of removed) {
+        try {
+          if (storage.getItem(key) === null) storage.setItem(key, value)
+        } catch { /* Storage may no longer be available. */ }
+      }
+      this.error = SAVE_ERROR
+      return false
+    } finally {
+      this.changed()
+    }
+  }
+
   get cursor(): number {
     return this.savedCursor
   }

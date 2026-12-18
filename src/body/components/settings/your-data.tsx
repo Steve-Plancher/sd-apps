@@ -1,5 +1,6 @@
 import { Download, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { StartOver } from '@/body/components/settings/start-over'
 import { card, note, quiet } from '@/body/components/settings/ui'
 import { dayKey } from '@/body/lib/week'
 import { useStore } from '@/body/store'
@@ -20,16 +21,20 @@ export function YourData({ sync }: { sync: SyncState }) {
   const [restoring, setRestoring] = useState(false)
 
   const download = async () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(await store.backup())], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `sdbt-backup-${dayKey()}.json`
-    a.hidden = true
-    document.body.append(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 10000)
-    setMessage('Backup download started. It holds your health data, so keep it somewhere private.')
+    try {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(await store.backup())], { type: 'application/json' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `sdbt-backup-${dayKey()}.json`
+      a.hidden = true
+      document.body.append(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 10000)
+      return 'Backup download started. It holds your health data, so keep it somewhere private.'
+    } catch {
+      return 'Couldn’t download your backup. Try again.'
+    }
   }
   const restore = async (file: File) => {
     setRestoring(true)
@@ -46,7 +51,7 @@ export function YourData({ sync }: { sync: SyncState }) {
       <div className={`${card} p-2`}>
         <p className="px-2 py-2 text-[15px] text-ink-secondary">{SYNC_TEXT[sync]}</p>
         <div className="flex flex-wrap">
-          <button type="button" onClick={download} disabled={restoring} className={quiet}><Download size={18} aria-hidden="true" /> Download backup</button>
+          <button type="button" onClick={async () => setMessage(await download())} disabled={restoring} className={quiet}><Download size={18} aria-hidden="true" /> Download backup</button>
           <button type="button" onClick={() => picker.current?.click()} disabled={restoring} className={quiet}><Upload size={18} aria-hidden="true" /> Restore</button>
         </div>
         <input ref={picker} type="file" accept="application/json,.json" className="hidden" tabIndex={-1} aria-label="Backup file"
@@ -55,6 +60,9 @@ export function YourData({ sync }: { sync: SyncState }) {
             e.target.value = ''
             if (file) void restore(file)
           }} />
+        <div className="mt-2 border-t border-border pt-2">
+          <StartOver download={download} disabled={restoring} />
+        </div>
       </div>
       <p role="status" className={message ? note : 'sr-only'}>{message}</p>
     </>
