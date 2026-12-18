@@ -106,7 +106,7 @@ function Overview({ profile, today }: { profile: Profile; today: DayKey }) {
 function LogRow({ area, icon: Icon, date, value, due }: { area: Area; icon: LucideIcon; date?: DayKey; value?: ReactNode; due?: boolean }) {
   return (
     <a href={bodyHrefTo('body', area)} className={`${focus} flex min-h-[76px] items-center gap-3 rounded-[20px] px-2.5 hover:bg-surface-2`}>
-      <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${due ? 'bg-accent text-accent-ink' : 'bg-holo-back/60 text-accent'}`}>
+      <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${due ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-accent'}`}>
         <Icon size={22} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">

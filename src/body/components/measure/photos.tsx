@@ -82,7 +82,7 @@ export function ProgressPhotos() {
               <img src={photo.url} alt={`Photo from ${dateLabel(photo.date)}`} className="aspect-[3/4] w-full rounded-[20px] bg-holo-back object-cover" />
               <p className="py-1.5 text-center text-[13px] text-ink-secondary">{dateLabel(photo.date)}</p>
               <button type="button" onClick={() => setRemoving(photo)} aria-label={`Delete photo from ${dateLabel(photo.date)}`}
-                className={`absolute top-1 right-1 grid size-11 place-items-center rounded-full bg-holo-back/70 text-ink ${focus}`}>
+                className={`absolute top-1 right-1 grid size-11 place-items-center rounded-full bg-holo-back/70 text-holo-text ${focus}`}>
                 <Trash2 size={17} aria-hidden="true" />
               </button>
             </li>
@@ -110,11 +110,11 @@ function Compare({ before, after }: { before: ShownPhoto; after: ShownPhoto }) {
       <div className="absolute inset-0 bg-holo-back [clip-path:inset(0_calc(100%-var(--cut))_0_0)]">
         <img src={before.url} alt={`Before, ${dateLabel(before.date)}`} className="h-full w-full object-contain" />
       </div>
-      <div aria-hidden="true" className="absolute inset-y-0 left-(--cut) w-0.5 -translate-x-1/2 bg-ink">
-        <span className="absolute top-1/2 left-1/2 grid size-11 -translate-1/2 place-items-center rounded-full bg-ink text-surface-0"><ChevronsLeftRight size={20} /></span>
+      <div aria-hidden="true" className="absolute inset-y-0 left-(--cut) w-0.5 -translate-x-1/2 bg-holo-text">
+        <span className="absolute top-1/2 left-1/2 grid size-11 -translate-1/2 place-items-center rounded-full bg-holo-text text-holo-back"><ChevronsLeftRight size={20} /></span>
       </div>
-      <span aria-hidden="true" className="absolute top-3 left-3 rounded-full bg-holo-back/70 px-3 py-1 text-[13px] font-semibold text-ink">{dateLabel(before.date)}</span>
-      <span aria-hidden="true" className="absolute top-3 right-3 rounded-full bg-holo-back/70 px-3 py-1 text-[13px] font-semibold text-ink">{dateLabel(after.date)}</span>
+      <span aria-hidden="true" className="absolute top-3 left-3 rounded-full bg-holo-back/70 px-3 py-1 text-[13px] font-semibold text-holo-text">{dateLabel(before.date)}</span>
+      <span aria-hidden="true" className="absolute top-3 right-3 rounded-full bg-holo-back/70 px-3 py-1 text-[13px] font-semibold text-holo-text">{dateLabel(after.date)}</span>
       <input type="range" min={0} max={100} step={0.1} defaultValue={50} aria-label="How much of the before photo shows"
         onInput={(e) => box.current!.style.setProperty('--cut', `${e.currentTarget.value}%`)}
         className="scrub absolute inset-0 h-full w-full cursor-ew-resize touch-pan-y opacity-0" />

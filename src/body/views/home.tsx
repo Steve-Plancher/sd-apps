@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Layers, Play, RotateCw, Ruler } from 'lucide-react'
+import { Check, ChevronRight, Layers, Play, Ruler } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { ExerciseMedia, ExerciseSteps, hasVideo, Sheet } from '@/body/components/exercise-media'
 import { WeekMarks } from '@/body/components/home/week-marks'
@@ -39,7 +39,6 @@ export function HomeView(_props: { id?: string }) {
   const [menu, setMenu] = useState(false)
   const [muscle, setMuscle] = useState<Muscle | null>(null)
   const failed = useStageFailed()
-  const [side, setSide] = useState<'front' | 'back'>('front')
   const layerButton = useRef<HTMLButtonElement>(null)
   const today = useToday()
 
@@ -86,12 +85,6 @@ export function HomeView(_props: { id?: string }) {
       /* the choice just won't be remembered */
     }
   }
-  const turn = () => {
-    const next = side === 'front' ? 'back' : 'front'
-    setSide(next)
-    stage.face(next)
-  }
-
   const visits = useMemo(() => visitsInWeek(workouts.filter(({ date }) => date <= today), weekStart(today)).length, [workouts, today])
   const target = profile?.weeklyTarget ?? 3
   const line = useMemo(() => todayLine({ open, routine, workouts, target, today }), [open, routine, workouts, target, today])
@@ -99,12 +92,15 @@ export function HomeView(_props: { id?: string }) {
   return (
     <>
       <h1 className="sr-only">Home</h1>
-      <div data-gap className="flex h-[calc(57dvh-4.5rem)] items-start justify-end gap-2 split:h-auto split:pb-2">
-        <div className="relative flex gap-2">
+      <div data-gap className="relative z-20 flex h-[calc(57dvh-4.5rem)] items-start split:h-auto split:pb-3">
+        <div className="relative flex flex-1 justify-between gap-2">
           {!failed && (
-            <button type="button" onClick={turn} aria-label={side === 'front' ? 'Show the back' : 'Show the front'} className={tool}>
-              <RotateCw size={18} aria-hidden="true" />
-            </button>
+            <div className="glass flex rounded-full">
+              {(['front', 'back'] as const).map((side) => (
+                <button key={side} type="button" onClick={() => stage.face(side)}
+                  className="h-11 rounded-full px-3.5 text-[14px] font-semibold text-ink capitalize focus-visible:outline-2 focus-visible:outline-accent">{side}</button>
+              ))}
+            </div>
           )}
           <button ref={layerButton} type="button" aria-expanded={menu} aria-controls={menu ? 'layer-menu' : undefined} onClick={() => setMenu(!menu)}
             className={tool}>
@@ -174,7 +170,7 @@ export function HomeView(_props: { id?: string }) {
         </ul>
       )}
       {layers.includes('recent') && (
-        <p className="mt-3 text-[14px] text-ink-secondary">The copper glow is what you trained lately. It fades over three days.</p>
+        <p className="mt-3 text-[14px] text-ink-secondary">The orange glow is what you trained lately. It fades over three days.</p>
       )}
       </div>
 

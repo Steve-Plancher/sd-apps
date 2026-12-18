@@ -1,7 +1,8 @@
 import { BadgeCheck, Sparkles, UserRound } from 'lucide-react'
 import { Reminders, Sharing } from '@/body/components/settings/connected'
-import { card, LinkRow, note } from '@/body/components/settings/ui'
+import { card, CheckRow, LinkRow, note } from '@/body/components/settings/ui'
 import { YourData } from '@/body/components/settings/your-data'
+import { setFollowsAppearance, useFollowsAppearance } from '@/body/look'
 import { bodyHrefTo } from '@/body/router'
 import { useProfile } from '@/body/store'
 import type { SyncState } from '@/body/sync'
@@ -16,6 +17,7 @@ type Props = { id?: string; userId: string; email: string; mode: ThemeMode; onMo
 
 export function BodySettingsView({ id, userId, email, mode, onMode, sync }: Props) {
   const profile = useProfile()
+  const follows = useFollowsAppearance()
   if (id === 'credits') return <CreditsView />
   if (id === 'plan') return <PlanView />
   return (
@@ -42,7 +44,8 @@ export function BodySettingsView({ id, userId, email, mode, onMode, sync }: Prop
 
       <SectionLabel>Appearance</SectionLabel>
       <AppearancePicker mode={mode} onMode={onMode} />
-      <p className={note}>Body is always dark, so the 3D body stands out. This sets how Brain looks.</p>
+      <div className={`${card} mt-3`}><CheckRow label="Use this in Body too" on={follows} onChange={setFollowsAppearance} /></div>
+      <p className={note}>Off keeps Body dark, where the 3D body looks best. On gives it light panels when the app is light.</p>
 
       <SectionLabel>Account</SectionLabel>
       <AccountCard email={email} onSignOut={() => void supabase.auth.signOut()} />

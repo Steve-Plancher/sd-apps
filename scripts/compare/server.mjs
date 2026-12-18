@@ -10,7 +10,8 @@ import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { bodyServer, SESSION, startFakeServer } from '../e2e/fake-server.mjs'
-import { sampleRecords } from './sample-data.mjs'
+
+const { sampleRecords } = await import(process.env.SMALL_DATA ? './small-data.mjs' : './sample-data.mjs')
 
 const [name, dist, port] = process.argv.slice(2)
 const API = Number(port) + 1000

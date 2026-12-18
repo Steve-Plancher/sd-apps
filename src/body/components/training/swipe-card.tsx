@@ -68,10 +68,10 @@ export function SwipeCard({ swipe, behind, children }: { swipe: boolean; behind:
 
   return (
     <div className="relative pt-4">
-      {behind[1] && <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24 scale-x-[0.9] rounded-[26px] bg-[rgb(48_33_27/0.5)]" />}
+      {behind[1] && <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24 scale-x-[0.9] rounded-[26px] bg-(--stack-far)" />}
       {behind[0] && (
         <m.div aria-hidden="true" style={{ scale: nextScale, y: nextY }}
-          className="absolute inset-x-0 top-4 bottom-0 rounded-[26px] bg-[rgb(38_26_21/0.92)] px-5 pt-5 text-[26px] leading-tight font-semibold tracking-tight text-ink-muted">
+          className="absolute inset-x-0 top-4 bottom-0 rounded-[26px] bg-(--stack-near) px-5 pt-5 text-[26px] leading-tight font-semibold tracking-tight text-ink-muted">
           {behind[0]}
         </m.div>
       )}
