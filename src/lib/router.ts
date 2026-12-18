@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isWelcomeHash } from '@/lib/email-code'
 
 /**
  * Hash routes, so each tab has its own address, the phone's back gesture works,
@@ -14,7 +15,8 @@ export type Route =
   | { tab: 'settings' }
   | { tab: 'settings'; page: 'history' }
 
-export function parseRoute(hash: string): Route {
+export function parseRoute(hash: string): Route | null {
+  if (isWelcomeHash(hash)) return null
   const [, tab, id] = hash.replace(/^#/, '').split('/')
   if (tab === 'tasks' && id && /^\d+$/.test(id)) return { tab: 'today', taskId: Number(id) }
   if (tab === 'habits' && id && /^\d+$/.test(id)) return { tab: 'habits', habitId: Number(id) }
@@ -36,10 +38,12 @@ export const href = {
 }
 
 export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parseRoute(window.location.hash))
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash) ?? { tab: 'today' })
   useEffect(() => {
     const onChange = () => {
-      setRoute(parseRoute(window.location.hash))
+      const next = parseRoute(window.location.hash)
+      if (!next) return
+      setRoute(next)
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onChange)

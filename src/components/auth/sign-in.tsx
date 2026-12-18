@@ -1,12 +1,10 @@
-import { AuthError } from '@supabase/supabase-js'
+import type { AuthError } from '@supabase/supabase-js'
 import { Check, Eye, EyeOff, Mail } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { RingsStage } from '@/brain/stage'
-import { SdsbMark } from '@/components/brand/logo'
-import { AppMotion } from '@/components/motion'
+import { useState } from 'react'
+import { AuthHeading, AuthScene, authField } from '@/components/auth/auth-scene'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { useRoom } from '@/lib/room'
+import { attemptLimit, isAuthRateLimited } from '@/lib/email-code'
 import { remembersDevice, setRememberDevice, supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -26,10 +24,10 @@ const METHODS = [
 /** Turn Supabase's auth errors into something you can act on. */
 function explain(error: AuthError, mode: Mode): string {
   if (error.code === 'invalid_credentials') return 'That email and password don’t match.'
-  if (error.status === 429 || error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit') {
+  if (isAuthRateLimited(error)) {
     return mode === 'link'
       ? 'Too many sign-in emails were sent recently. Wait about an hour, or sign in with your password instead.'
-      : 'Too many attempts. Wait a few minutes, then try again.'
+      : attemptLimit
   }
   if (error.code === 'otp_disabled' || error.message === 'Signups not allowed for otp') {
     return 'That email doesn’t have an SDSB account.'
@@ -45,35 +43,6 @@ function initialMode(): Mode {
   }
 }
 
-const field =
-  'mt-1.5 h-11 w-full rounded-xl border border-border bg-surface-2 px-3.5 text-[16px] text-ink placeholder:text-ink-muted focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent/60'
-
-function SignInScene({ children }: { children: ReactNode }) {
-  useRoom('tall')
-
-  return (
-    <AppMotion>
-      <div className="relative min-h-dvh bg-surface-0">
-        <div aria-hidden="true" className="pointer-events-none"><RingsStage /></div>
-        <main className="relative z-10 flex min-h-dvh flex-col justify-end px-4 pt-[max(env(safe-area-inset-top),1.25rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)] split:ml-[46%] split:justify-center split:px-6">
-          <div className="mx-auto w-full max-w-[26rem]">
-            <div className="mb-4 flex items-center justify-center gap-3 split:justify-start split:px-1">
-              <SdsbMark size={40} className="shrink-0" />
-              <div>
-                <h1 className="stage-text text-[30px] leading-tight font-semibold tracking-tight text-ink">SDSB</h1>
-                <p className="stage-text text-[15px] text-ink-secondary">Steve Digital Second Brain</p>
-              </div>
-            </div>
-            <div className="glass-thick rounded-[26px] p-5 split:p-6">
-              {children}
-            </div>
-          </div>
-        </main>
-      </div>
-    </AppMotion>
-  )
-}
-
 export function SignIn() {
   const [mode, setMode] = useState<Mode>(initialMode)
   const [email, setEmail] = useState('')
@@ -81,6 +50,7 @@ export function SignIn() {
   const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(remembersDevice)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
+  const [forgot, setForgot] = useState(false)
 
   function switchMode(next: Mode) {
     setMode(next)
@@ -119,12 +89,14 @@ export function SignIn() {
   const busy = status.kind === 'busy'
   const canSubmit = email.trim() !== '' && (mode === 'link' || password !== '') && !busy
 
+  if (forgot) return <ForgotPassword initialEmail={email} onBack={() => setForgot(false)} />
+
   return (
-    <SignInScene>
+    <AuthScene brand focusBrand={status.kind !== 'sent'}>
       {status.kind === 'sent' ? (
         <div className="text-center" role="status">
           <Mail className="mx-auto text-accent" size={28} aria-hidden="true" />
-          <h2 className="mt-3 text-[17px] font-semibold text-ink">Check your email</h2>
+          <AuthHeading as="h2" title="Check your email" className="mt-3 text-[17px] font-semibold text-ink" />
           <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
             We sent a sign-in link to <span className="font-semibold text-ink">{status.email}</span>. Open it on
             this device to continue. It can take a minute, and may land in Junk.
@@ -149,7 +121,7 @@ export function SignIn() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className={field}
+              className={authField}
               placeholder="you@example.com"
             />
 
@@ -166,7 +138,7 @@ export function SignIn() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className={cn(field, 'pr-12')}
+                    className={cn(authField, 'pr-12')}
                   />
                   <button
                     type="button"
@@ -217,8 +189,54 @@ export function SignIn() {
                   : 'Email me a sign-in link'}
             </Button>
           </form>
+          {mode === 'password' && (
+            <Button type="button" variant="ghost" size="sm" className="mt-1 w-full" disabled={busy} onClick={() => setForgot(true)}>
+              Forgot password?
+            </Button>
+          )}
         </>
       )}
-    </SignInScene>
+    </AuthScene>
+  )
+}
+
+export function ForgotPassword({ initialEmail = '', onBack }: { initialEmail?: string; onBack: () => void }) {
+  const [email, setEmail] = useState(initialEmail.trim())
+  const [status, setStatus] = useState<'idle' | 'busy' | 'sent'>('idle')
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    const address = email.trim()
+    if (!address || status !== 'idle') return
+    setStatus('busy')
+    try {
+      await supabase.auth.resetPasswordForEmail(address)
+    } catch {
+      // Use the same reply for every outcome.
+    } finally {
+      setStatus('sent')
+    }
+  }
+
+  return (
+    <AuthScene>
+      <AuthHeading title={status === 'sent' ? 'Check your email' : 'Forgot password'} />
+      {status === 'sent' ? (
+        <div className="mt-3 space-y-2 text-[15px] text-ink-secondary" role="status">
+          <p>If that email has an account, a message is on its way.</p>
+          <p>Wait about an hour before asking for another email.</p>
+        </div>
+      ) : (
+        <form className="mt-4" onSubmit={submit}>
+          <label htmlFor="reset-email" className="block text-[13px] font-semibold text-ink-secondary">Email</label>
+          <input id="reset-email" type="email" inputMode="email" autoComplete="email" required
+            value={email} onChange={(e) => setEmail(e.target.value)} className={authField} />
+          <Button type="submit" variant="primary" className="mt-4 w-full" disabled={!email.trim() || status === 'busy'}>
+            {status === 'busy' ? 'Sending…' : 'Send reset link'}
+          </Button>
+        </form>
+      )}
+      <Button type="button" variant="ghost" size="sm" className="mt-1 w-full" onClick={onBack}>Back</Button>
+    </AuthScene>
   )
 }
