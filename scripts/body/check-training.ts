@@ -57,3 +57,15 @@ check('a rough later week does not change first-week eligibility', offersSecondS
 check('unfinished visits do not establish the first week', offersSecondSet([{ ...open, feel: 'good' }], monday), false)
 check('weight steps match common machine increments', [weightStep(10, 'lb'), weightStep(10, 'kg'), weightStep(5, 'kg'), weightStep(0, 'kg')], [10, 5, 2.5, 0])
 check('numbers accept commas and periods without treating blank as zero', ['12,5', '.5', '0', '', '1e2', '1,2.3'].map(parseTrainingNumber), [12.5, 0.5, 0, null, null, null])
+
+check('latest edited active routine wins when two are marked active',
+  activeRoutine([
+    { ...routine, id: 'older', updatedAt: '2026-12-17T12:00:00Z' },
+    { ...routine, id: 'newer', updatedAt: '2026-12-18T12:00:00Z' },
+  ]).id, 'newer')
+check('prefill survives older workout and review records missing collections',
+  (() => { try { return prefill('leg-press', [{ ...done, sets: undefined! }], [{ ...review, suggestions: undefined! }], 'lb').weight } catch { return 'threw' } })(), null)
+check('a corrected visit date controls which workout is last', prefill('leg-press', [
+  { ...done, date: '2026-12-12', sets: [second] },
+  { ...done, id: 'newest-day', date: '2026-12-18', sets: [lift] },
+], [], 'lb').weight, 90)

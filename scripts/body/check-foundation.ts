@@ -47,3 +47,16 @@ full = false
 memory.set('sdbt:user-c:sleep', '{broken')
 const c = new BodyStore('user-c')
 check('damaged data is kept, not overwritten', [c.error !== null, [...memory.keys()].some((k) => k.includes('damaged'))], [true, true])
+check('failed writes stay out of the live records and backup',
+  [a.all('sleep'), a.backup().records.sleep.some((row) => row.id === 's2')], [[], false])
+memory.set('sdbt:user-legacy:sleep', 'null')
+const legacy = new BodyStore('user-legacy')
+check('a saved null table opens without breaking the screen', (() => {
+  try { return legacy.all('sleep') } catch { return 'could not read' }
+})(), [])
+
+const firstTab = new BodyStore('same-user')
+const secondTab = new BodyStore('same-user')
+firstTab.put('sleep', 'night', { date: '2026-12-18', hours: 7, quality: 4 })
+secondTab.remove('sleep', 'night')
+check('delete uses the latest local copy, even before the storage event', new BodyStore('same-user').all('sleep'), [])

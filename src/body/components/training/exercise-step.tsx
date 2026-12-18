@@ -15,10 +15,10 @@ export function ExerciseStep({ item, sets, workouts, reviews, unit, secondSet, o
 }) {
   const exercise = EXERCISE_BY_ID[item.exerciseId]
   const last = lastFinishedSet(item.exerciseId, workouts)
-  const defaults = prefill(item.exerciseId, workouts, reviews, unit)
+  const defaults = prefill(item.exerciseId, workouts, reviews, unit, last)
   const lastSet = last && { ...last.set, unit, weight: last.set.weight === null ? null : convertWeight(last.set.weight, last.set.unit, unit) }
-  const values = initialSet(item, sets.at(-1), defaults, unit)
-  if (!sets.length && !defaults.suggested && last?.set.unit === unit) values.weight = last.set.weight
+  const values = initialSet(item, sets.at(-1), { ...defaults, weight: defaults.weight === null || defaults.suggested || last?.set.unit === unit
+    ? defaults.weight : Number(tidy(defaults.weight)) }, unit)
   const complete = sets.length >= item.sets
   return (
     <>

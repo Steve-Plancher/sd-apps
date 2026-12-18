@@ -1,6 +1,7 @@
 import { EXERCISE_BY_ID } from '@/body/data/exercises'
 import type { LoggedSet, Profile, Rec, Review, Suggestion, WeightUnit } from '@/body/types'
 import { convertWeight } from '@/body/lib/units'
+import { weightStep } from '@/body/lib/training'
 import { addDays, dayKey, visitsInWeek, weekStart as mondayOf } from '@/body/lib/week'
 import type { DayKey } from '@/lib/dates'
 
@@ -12,6 +13,7 @@ export function reviewReady(now: Date): { weekStart: DayKey } {
 }
 
 function setupDay(profile: Profile): DayKey | null {
+  if (typeof profile.completedAt !== 'string') return null
   if (profile.completedAt.length === 10) return profile.completedAt
   const completed = new Date(profile.completedAt)
   return Number.isNaN(completed.getTime()) ? null : dayKey(completed)
@@ -55,12 +57,6 @@ export function welcomeBack(workouts: Rec<'workout'>[], now: Date): boolean {
 export const newestVisit = (a: Rec<'workout'>, b: Rec<'workout'>) =>
   b.date.localeCompare(a.date) || (b.finishedAt ?? b.startedAt).localeCompare(a.finishedAt ?? a.startedAt)
 
-function stepInUnit(stepLb: number, unit: WeightUnit) {
-  if (unit === 'lb' || !stepLb) return stepLb
-  const kg = convertWeight(stepLb, 'lb', 'kg')
-  return [1, 2, 2.5, 5].reduce((nearest, step) => Math.abs(step - kg) < Math.abs(nearest - kg) ? step : nearest)
-}
-
 type ExerciseVisit = { date: DayKey; planned: number | undefined; best: LoggedSet }
 
 function bestSet(sets: LoggedSet[], exerciseId: string) {
@@ -77,7 +73,7 @@ function exerciseVisits(workouts: Rec<'workout'>[], sunday: DayKey) {
   const byExercise = new Map<string, ExerciseVisit[]>()
   for (const workout of workouts.filter((w) => w.finishedAt && w.date <= sunday).sort(newestVisit)) {
     const setsByExercise = new Map<string, LoggedSet[]>()
-    for (const set of workout.sets) {
+    for (const set of workout.sets ?? []) {
       const sets = setsByExercise.get(set.exerciseId) ?? []
       sets.push(set)
       setsByExercise.set(set.exerciseId, sets)
@@ -85,7 +81,7 @@ function exerciseVisits(workouts: Rec<'workout'>[], sunday: DayKey) {
     for (const [exerciseId, sets] of setsByExercise) {
       const visits = byExercise.get(exerciseId) ?? []
       if (visits.length === 2) continue
-      visits.push({ date: workout.date, planned: workout.items.find((item) => item.exerciseId === exerciseId)?.reps,
+      visits.push({ date: workout.date, planned: workout.items?.find((item) => item.exerciseId === exerciseId)?.reps,
         best: bestSet(sets, exerciseId) })
       byExercise.set(exerciseId, visits)
     }
@@ -108,7 +104,7 @@ function suggestionFor(exerciseId: string, visits: ExerciseVisit[], sunday: DayK
   const from = convertWeight(last.best.weight, last.best.unit, unit)
   const base = { exerciseId, from, unit, decision: null, decidedAt: null }
   const assisted = isAssisted(exerciseId)
-  const step = stepInUnit(stepLb, unit)
+  const step = weightStep(stepLb, unit)
   const ease = (why: string): Suggestion => {
     const to = Number((assisted ? from + (from === 0 ? step : from * 0.1) : from * 0.9).toFixed(1))
     const light = !step || (!assisted && from <= step) || Math.abs(from - to) < 0.05
@@ -146,18 +142,18 @@ export function suggest(workouts: Rec<'workout'>[], weekStart: DayKey, unit: Wei
 
 export function reviewSuggestions(workouts: Rec<'workout'>[], reviews: Rec<'review'>[], weekStart: DayKey, unit: WeightUnit) {
   const current = reviews.find((review) => review.weekStart === weekStart)
-  const decisions = current?.suggestions.filter((item) => item.decision) ?? []
+  const decisions = current?.suggestions?.filter((item) => item.decision) ?? []
   const sunday = addDays(weekStart, 6)
   const next = suggest(workouts, weekStart, unit)
   const prior = reviews.filter((review) => review.weekStart < weekStart).sort((a, b) => b.weekStart.localeCompare(a.weekStart))
   const fresh = next.filter((suggestion) => {
     if (decisions.some((item) => item.exerciseId === suggestion.exerciseId)) return false
-    const decided = prior.find((review) => review.suggestions.some((item) =>
+    const decided = prior.find((review) => review.suggestions?.some((item) =>
       item.exerciseId === suggestion.exerciseId && item.action === suggestion.action && item.decision))
     if (!decided) return true
     const end = addDays(decided.weekStart, 6)
     return workouts.some((w) => w.finishedAt && w.date > end && w.date <= sunday &&
-      w.sets.some((set) => set.exerciseId === suggestion.exerciseId))
+      w.sets?.some((set) => set.exerciseId === suggestion.exerciseId))
   })
   return [...decisions, ...fresh].sort((a, b) => a.exerciseId.localeCompare(b.exerciseId))
 }

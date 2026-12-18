@@ -1,9 +1,12 @@
 import { estimateBody } from '@/body/lib/body-fat'
 import { isAssisted, newestVisit } from '@/body/lib/coach'
+import { parseTrainingNumber, visitCounts } from '@/body/lib/training'
 import { convertLength, convertWeight, tidy } from '@/body/lib/units'
 import { addDays, ageOn, dayKey, weekStart } from '@/body/lib/week'
 import { TAPE_SITES, type LengthUnit, type Profile, type Rec, type TapeSite, type WeightUnit } from '@/body/types'
 import { fromKey, type DayKey } from '@/lib/dates'
+
+export { visitCounts }
 
 export const TAPE_LABELS: Record<TapeSite, string> = {
   neck: 'Neck', chest: 'Chest', waist: 'Waist', hips: 'Hips', arm: 'Upper arm', wrist: 'Wrist', thigh: 'Thigh', calf: 'Calf',
@@ -21,13 +24,6 @@ export function history(workouts: Rec<'workout'>[], range: DateRange) {
   return workouts.filter((w) => w.finishedAt && inRange(w.date, range)).sort(newestVisit)
 }
 
-export function visitCounts(workouts: Rec<'workout'>[]) {
-  return workouts.reduce((counts, w) => {
-    if (w.finishedAt) counts[w.kind]++
-    return counts
-  }, { full: 0, short: 0 })
-}
-
 export function visitWeeks(workouts: Rec<'workout'>[], today: DayKey) {
   const current = weekStart(today)
   const weeks = Array.from({ length: 8 }, (_, i) => ({ date: addDays(current, (i - 7) * 7), full: 0, short: 0 }))
@@ -35,7 +31,7 @@ export function visitWeeks(workouts: Rec<'workout'>[], today: DayKey) {
   for (const workout of workouts) {
     if (!workout.finishedAt || workout.date < weeks[0].date || workout.date > today) continue
     const week = byDate.get(weekStart(workout.date))
-    if (week) week[workout.kind]++
+    if (week) week[workout.kind === 'short' ? 'short' : 'full']++
   }
   return weeks
 }
@@ -69,8 +65,8 @@ export function tapeSeries(readings: Rec<'reading'>[], site: TapeSite, unit: Len
 
 export const fatRange = (low: number, high: number) => `${tidy(low)}–${tidy(high)}% estimate`
 
-export function bodyFatSeries(readings: Rec<'reading'>[], profile: Profile | null) {
-  if (!profile || ageOn(profile.birthday, dayKey()) < 18) return []
+export function bodyFatSeries(readings: Rec<'reading'>[], profile: Profile | null, today = dayKey()) {
+  if (!profile || !(ageOn(profile.birthday, today) >= 18)) return []
   const sites = profile.bodyModel === 'female' ? ['weight', 'waist', 'neck', 'hips'] : ['weight', 'waist', 'neck']
   const ordered = readings.filter((r) => sites.includes(r.site)).sort((a, b) =>
     a.date.localeCompare(b.date) || a.updatedAt.localeCompare(b.updatedAt))
@@ -89,7 +85,7 @@ export function strengthVisits(workouts: Rec<'workout'>[], unit: WeightUnit) {
   const byExercise = new Map<string, StrengthPoint[][]>()
   for (const workout of workouts.filter((w) => w.finishedAt).sort((a, b) => newestVisit(b, a))) {
     const byVisit = new Map<string, StrengthPoint[]>()
-    for (const set of workout.sets) {
+    for (const set of workout.sets ?? []) {
       const points = byVisit.get(set.exerciseId) ?? []
       byVisit.set(set.exerciseId, points)
       if (set.weight == null || set.repsLeft == null) continue
@@ -133,7 +129,7 @@ export function nutritionSeries(meals: Rec<'meal'>[]) {
   const byDay = new Map<DayKey, { date: DayKey; calories: number | null; protein: number | null; incomplete: boolean }>()
   for (const meal of meals) {
     const day = byDay.get(meal.date) ?? { date: meal.date, calories: null, protein: null, incomplete: false }
-    for (const item of meal.items) {
+    for (const item of meal.items ?? []) {
       if (item.calories != null) day.calories = (day.calories ?? 0) + item.calories
       if (item.protein != null) day.protein = (day.protein ?? 0) + item.protein
       if (item.calories == null || item.protein == null) day.incomplete = true
@@ -144,7 +140,7 @@ export function nutritionSeries(meals: Rec<'meal'>[]) {
 }
 
 export function average(values: (number | null)[]) {
-  const known = values.filter((v) => v != null)
+  const known = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
   return { count: known.length, value: known.length ? known.reduce((total, value) => total + value, 0) / known.length : null }
 }
 
@@ -160,9 +156,9 @@ export function sizeChange(points: { value: number }[], unit: LengthUnit) {
 export function parseSetNumber(input: string, kind: 'weight' | 'reps' | 'repsLeft'): number | null | undefined {
   const text = input.trim()
   if (!text) return kind === 'reps' ? undefined : null
-  if (!(kind === 'weight' ? /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/ : /^\d+$/).test(text)) return undefined
-  const value = Number(text.replace(',', '.'))
-  if (!Number.isFinite(value) || (kind !== 'weight' && !Number.isSafeInteger(value)) || (kind === 'repsLeft' && value > 5)) return undefined
+  const value = parseTrainingNumber(text)
+  if (value === null || (kind !== 'weight' && (!/^\d+$/.test(text) || !Number.isSafeInteger(value))) ||
+    (kind === 'repsLeft' && value > 5)) return undefined
   return value
 }
 
@@ -170,7 +166,7 @@ export type ProgressRecords = {
   workouts: Rec<'workout'>[]; readings: Rec<'reading'>[]; meals: Rec<'meal'>[]; sleep: Rec<'sleep'>[]; profile: Profile | null
 }
 
-export function progressData({ workouts, readings, meals, sleep, profile }: ProgressRecords, range: DateRange) {
+export function progressData({ workouts, readings, meals, sleep, profile }: ProgressRecords, range: DateRange, today = dayKey()) {
   const selectedReadings = readings.filter((r) => inRange(r.date, range))
   const weightUnit = profile?.weightUnit ?? 'lb'
   const lengthUnit = profile?.lengthUnit ?? 'in'
@@ -178,7 +174,8 @@ export function progressData({ workouts, readings, meals, sleep, profile }: Prog
     visits: history(workouts, range),
     weight: weightSeries(selectedReadings, weightUnit),
     tape: TAPE_SITES.map((site) => ({ site, points: tapeSeries(selectedReadings, site, lengthUnit) })),
-    fat: bodyFatSeries(selectedReadings, profile),
+    fat: bodyFatSeries(readings.filter((r) => !range.through || r.date <= range.through), profile, today)
+      .filter((point) => inRange(point.date, range)),
     nutrition: nutritionSeries(meals.filter((m) => inRange(m.date, range))),
     sleep: latestPerDay(sleep.filter((s) => inRange(s.date, range))),
     weightUnit, lengthUnit,
@@ -186,7 +183,7 @@ export function progressData({ workouts, readings, meals, sleep, profile }: Prog
 }
 
 export function doctorSummary(records: ProgressRecords, range: DateRange, today: DayKey) {
-  const data = progressData(records, { ...range, through: range.through || today })
+  const data = progressData(records, { ...range, through: range.through || today }, today)
   const counts = visitCounts(data.visits)
   const nutrition = data.nutrition
   const calories = average(nutrition.map((item) => item.calories))
@@ -208,7 +205,7 @@ export function doctorSummary(records: ProgressRecords, range: DateRange, today:
     { title: 'Tape measurements', lines: data.tape.some(({ points }) => points.length)
       ? data.tape.filter(({ points }) => points.length).map(({ site, points }) => `${TAPE_LABELS[site]} — ${readings(points, data.lengthUnit)}.`)
       : ['0 days with readings.'] },
-    ...(records.profile && ageOn(records.profile.birthday, dayKey()) >= 18 ? [{ title: 'Body fat estimate', lines: [recentFat
+    ...(records.profile && ageOn(records.profile.birthday, today) >= 18 ? [{ title: 'Body fat estimate', lines: [recentFat
       ? `${tidy(recentFat.low)}–${tidy(recentFat.high)}% on ${formatDay(recentFat.date)} (${sampleCount(data.fat.length, 'day')} with estimates).`
       : '0 days with estimates.'] }] : []),
     { title: 'Nutrition', lines: [
@@ -216,8 +213,11 @@ export function doctorSummary(records: ProgressRecords, range: DateRange, today:
       `${nutrient(calories, 'calorie', 'kcal')}.`, `${nutrient(protein, 'protein', 'g protein')}.`,
       ...(nutrition.some((day) => day.incomplete) ? ['Some foods had missing values.'] : []),
     ] },
-    { title: 'Sleep', lines: [sleepHours.value == null || sleepQuality.value == null ? '0 days with sleep logged.'
-      : `${tidy(sleepHours.value)} h average, ${tidy(sleepQuality.value)}/5 average quality (${sampleCount(sleepHours.count, 'night')} logged).`] },
+    { title: 'Sleep', lines: !data.sleep.length ? ['0 days with sleep logged.'] : [
+      ...(sleepHours.value == null ? [] : [`${tidy(sleepHours.value)} h average (${sampleCount(sleepHours.count, 'night')} logged).`]),
+      ...(sleepQuality.value == null ? [] : [`${tidy(sleepQuality.value)}/5 average quality (${sampleCount(sleepQuality.count, 'night')} rated).`]),
+      ...(sleepHours.value == null && sleepQuality.value == null ? [`${sampleCount(data.sleep.length, 'night')} logged. Hours and quality are missing.`] : []),
+    ] },
   ]
 }
 

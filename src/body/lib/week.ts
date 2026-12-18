@@ -3,10 +3,13 @@ import type { DayKey } from '@/lib/dates'
 
 const parse = (day: DayKey) => {
   const [y, m, d] = day.split('-').map(Number)
-  return new Date(y, m - 1, d)
+  const date = new Date(0)
+  date.setHours(12, 0, 0, 0)
+  date.setFullYear(y, m - 1, d)
+  return date
 }
 const key = (d: Date): DayKey =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export const dayKey = (date = new Date()): DayKey => key(date)
 
