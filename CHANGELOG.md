@@ -1,0 +1,56 @@
+# Changelog
+
+## Unreleased
+
+### SDSB
+
+- Choose a light or dark home screen icon in Settings. SDSB has its own logo and icon.
+
+### SDBT
+
+- Body has its own logo, icon and palette. Light mode uses light panels and keeps the 3D body in a dark window. Choose a light or dark home screen icon in Settings.
+
+## v1.3.0 - 2026-12-18
+
+### SDSB
+
+- Added a growth-ring stage drawn from habit activity and a shared frame with glass panels in light and dark themes.
+- Refreshed Today, task details, Habits, Insights and Settings. The Insights heatmap fits all three months on screen.
+- Changed task swipes so they can never delete a task. Kept save errors visible until dismissed.
+- Added browser coverage for the Brain feature list.
+
+## v1.2.0 - 2026-12-18
+
+### SDBT
+
+- Added offline reopening with a service worker. Moved records to IndexedDB with a copy from the previous browser storage.
+- Put one 3D body behind every screen. Added glass panels, Motion transitions, and dial and swipe controls for logging sets.
+- Added a way to look back through progress and keep private progress photos on the device.
+- Brought back Front and Back controls, the visit type and light panels. Checked 44 features in both versions.
+
+## v1.1.0 - 2026-12-18
+
+### SDSB
+
+- Added a logo button to switch between Brain and Body under one sign-in.
+
+### SDBT
+
+- Launched Body with Home, Training, Nutrition, Body and Progress. Added a 3D muscle view, exercise media, workout logging, meal and supplement logs, measurements, sleep and progress reports.
+- Added first-run setup with saved answers and an option to defer tape measurements.
+- Added a separate database, local-first records, workout sharing and sync. Tested sync between two devices.
+- Added the AI client and reminder code for later deployment.
+
+## v1.0.1 - 2026-09-24
+
+### SDSB
+
+- Updated the deployment check to use the build's commit because bundle hashes change with each build.
+
+## v1.0.0 - 2026-09-24
+
+### SDSB
+
+- Launched Today, Habits and Insights with task editing, priorities, due dates and times, notes, repeating tasks, push reminders and completion history.
+- Added habit checks, a consistency heatmap and a habit week that starts on Sunday.
+- Added password and email-link sign-in, a Remember this device option, and Settings that show the running version.

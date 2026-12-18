@@ -1,0 +1,19 @@
+Copyright (c) 2026 Steve Plancher. All rights reserved.
+
+You may view and fork this repository on GitHub as GitHub's Terms of Service
+allow. You may not otherwise copy, change, sell, or host this work without
+written permission from Steve Plancher.
+
+Third-party parts retain their own licences. This includes the following.
+
+- The Écorché and Z-Anatomy parts used for the lats, abs, biceps and triceps,
+  and the resulting SDBT models, are offered under CC BY-SA 4.0.
+- Open Anatomy 3D and BodyParts3D are credited under CC BY 4.0. The female
+  base from MakeHuman is CC0. The SDBT Credits screen and
+  src/body/views/credits.tsx give the full attributions and model downloads.
+- Exercise videos and stills come from wger. The Credits screen lists each
+  author's name and licence from src/body/data/media.json.
+- The Credits screen attributes the measuring photos to the US Army Natick
+  Measurer's Handbook (NATICK/TR-11/017).
+- Manrope is covered by the SIL Open Font License. See
+  public/fonts/Manrope-OFL.txt.
