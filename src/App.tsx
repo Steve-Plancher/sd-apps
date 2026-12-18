@@ -19,7 +19,7 @@ export default function App() {
 
   if (session === undefined) return <Loading workspace={workspace} />
   return session ? (
-    <SignedIn key={session.user.id} email={session.user.email ?? ''} workspace={workspace} />
+    <SignedIn key={session.user.id} userId={session.user.id} email={session.user.email ?? ''} workspace={workspace} />
   ) : (
     <SignIn />
   )
@@ -34,7 +34,7 @@ function Loading({ workspace }: { workspace: Workspace }) {
   )
 }
 
-function SignedIn({ email, workspace }: { email: string; workspace: Workspace }) {
+function SignedIn({ userId, email, workspace }: { userId: string; email: string; workspace: Workspace }) {
   const { mode, setMode } = useTheme()
   // Brain's data isn't requested until Brain has been opened.
   const [brainOpened, setBrainOpened] = useState(workspace === 'brain')
@@ -53,7 +53,7 @@ function SignedIn({ email, workspace }: { email: string; workspace: Workspace })
       )}
       {workspace === 'body' && (
         <Suspense fallback={<Loading workspace="body" />}>
-          <Body email={email} mode={mode} onMode={setMode} />
+          <Body userId={userId} email={email} mode={mode} onMode={setMode} />
         </Suspense>
       )}
     </>
