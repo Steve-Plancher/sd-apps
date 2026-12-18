@@ -1,6 +1,7 @@
 import { ChevronLeft, Repeat } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PageTitle } from '@/components/layout/stage-shell'
+import { Button } from '@/components/ui/button'
 import { api, type TaskCompletion } from '@/lib/api'
 import { toKey } from '@/lib/dates'
 import { href } from '@/lib/router'
@@ -13,22 +14,35 @@ export function HistoryView() {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [message, setMessage] = useState('')
   const [more, setMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const loading = useRef(false)
 
-  const load = async (before?: string) => {
-    try {
-      const page = await api.completions.list(PAGE, before)
-      setRows((prev) => (before ? [...prev, ...page] : page))
-      setMore(page.length === PAGE)
-      setState('ready')
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not load your history')
-      setState('error')
-    }
+  const load = (before?: string) => {
+    if (loading.current) return
+    loading.current = true
+    return api.completions.list(PAGE, before).then(
+      (page) => {
+        setRows((prev) => (before ? [...prev, ...page] : page))
+        setMore(page.length === PAGE)
+        setState('ready')
+      },
+      (err: unknown) => {
+        setMessage(err instanceof Error ? err.message : 'Could not load your history')
+        setState('error')
+      },
+    ).finally(() => { loading.current = false })
   }
 
   useEffect(() => {
     void load()
   }, [])
+
+  const loadMore = async () => {
+    if (loading.current) return
+    setLoadingMore(true)
+    await load(rows.at(-1)?.completed_at)
+    setLoadingMore(false)
+  }
 
   // Group by the local day each task was completed.
   const days = new Map<string, TaskCompletion[]>()
@@ -38,19 +52,9 @@ export function HistoryView() {
     days.get(key)!.push(row)
   }
 
-  const dayLabel = (key: string) => {
-    const date = new Date(`${key}T00:00:00`)
-    const today = toKey(new Date())
-    if (key === today) return 'Today'
-    const yesterday = new Date()
-    yesterday.setDate(yesterday.getDate() - 1)
-    if (key === toKey(yesterday)) return 'Yesterday'
-    return date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
-  }
-
   return (
-    <>
-      <a href={href.settings} className="-ml-1 mb-3 inline-flex items-center gap-0.5 text-[16px] font-semibold text-accent">
+    <div className="mx-auto w-full max-w-[26rem] split:mx-0" data-gap="">
+      <a href={href.settings} className="-ml-1 mb-2 inline-flex min-h-11 items-center gap-0.5 rounded-xl pr-2 text-[16px] font-semibold text-accent focus-visible:outline-2 focus-visible:outline-accent">
         <ChevronLeft size={22} aria-hidden="true" />
         Settings
       </a>
@@ -70,31 +74,52 @@ export function HistoryView() {
       )}
 
       {[...days.entries()].map(([day, entries]) => (
-        <section key={day} className="mb-5">
-          <h2 className="mb-2 px-4 text-[13px] font-semibold tracking-wide text-ink-muted uppercase">{dayLabel(day)}</h2>
-          <ul className="divide-y divide-border overflow-hidden glass rounded-[26px]">
-            {entries.map((row) => (
-              <li key={row.id} className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
-                <span className="min-w-0 flex-1 text-[16px] break-words text-ink">{row.title}</span>
-                {row.was_recurring && <Repeat size={15} className="shrink-0 text-ink-muted" aria-label="Repeating task" />}
-                <span className="shrink-0 text-[14px] text-ink-muted tabular-nums">
-                  {new Date(row.completed_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <HistoryDay key={day} day={day} entries={entries} />
       ))}
 
       {more && (
-        <button
+        <Button
           type="button"
-          onClick={() => void load(rows[rows.length - 1]?.completed_at)}
-          className="h-11 w-full rounded-xl border border-border bg-surface-1 text-[15px] font-semibold text-ink"
+          variant="outline"
+          size="sm"
+          aria-label="Load more"
+          aria-busy={loadingMore}
+          disabled={loadingMore}
+          onClick={loadMore}
+          className="w-full bg-surface-1 text-ink"
         >
-          Load more
-        </button>
+          {loadingMore ? 'Loading…' : 'Load more'}
+        </Button>
       )}
-    </>
+    </div>
+  )
+}
+
+function dayLabel(key: string) {
+  const now = new Date()
+  if (key === toKey(now)) return 'Today'
+  now.setDate(now.getDate() - 1)
+  if (key === toKey(now)) return 'Yesterday'
+  return new Date(`${key}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+function HistoryDay({ day, entries }: { day: string; entries: TaskCompletion[] }) {
+  return (
+    <section className="mb-5">
+      <h2 className="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 mb-2 rounded-xl bg-surface-0 px-4 py-2 text-[15px] font-semibold text-ink-secondary">
+        {dayLabel(day)}
+      </h2>
+      <ul className="glass divide-y divide-border rounded-[26px]">
+        {entries.map((row) => (
+          <li key={row.id} className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
+            <span className="min-w-0 flex-1 text-[16px] break-words text-ink">{row.title}</span>
+            {row.was_recurring && <Repeat size={15} className="shrink-0 text-ink-muted" aria-label="Repeating task" />}
+            <span className="shrink-0 text-[14px] text-ink-muted tabular-nums">
+              {new Date(row.completed_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
