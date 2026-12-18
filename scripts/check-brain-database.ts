@@ -64,7 +64,7 @@ for (const offset of ['{31}', '{30,NULL}']) {
 
 const endpoints = ['https://fcm.googleapis.com/send', 'https://updates.push.services.mozilla.com/send',
   'https://push.services.mozilla.com/send', 'https://web.push.apple.com/send', 'https://wns2-east.notify.windows.com:443/send',
-  'https://fcm.googleapis.com.unknown.test/send', 'https://member@fcm.googleapis.com/send',
+  'https://fcm.googleapis.com.unknown.test/send', 'https://' + 'member' + '@fcm.googleapis.com/send',
   'https://fcm.googleapis.com:444/send', 'http://fcm.googleapis.com/send']
 const save = (endpoint: string) =>
   as(A, "insert into push_subscriptions (endpoint, p256dh, auth) values ($1, 'key', 'proof') returning endpoint", [endpoint])

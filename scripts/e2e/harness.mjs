@@ -1,5 +1,6 @@
 // Builds the app against the fake server and opens it in Chromium. Shared by every browser test.
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { brainServer } from './fake-brain.mjs'
 import { SESSION, startFakeServer } from './fake-server.mjs'
@@ -29,7 +30,10 @@ export const check = (name, got, want = true) => {
 await run(['vite', 'build', '--outDir', OUT, '--emptyOutDir', '--logLevel', 'error'])
 export const api = await startFakeServer(API)
 const { preview } = await import('vite')
-const web = await preview({ build: { outDir: OUT }, preview: { port: APP, strictPort: true, host: '127.0.0.1' }, logLevel: 'error' })
+// The live site's own headers, so a rule that would break the app breaks a test first.
+const headers = Object.fromEntries(JSON.parse(readFileSync('vercel.json', 'utf8')).headers[0].headers.map(({ key, value }) =>
+  [key, value.replace('https://sdsb-db.steveplancher.com', `http://127.0.0.1:${API}`)]))
+const web = await preview({ build: { outDir: OUT }, preview: { headers, port: APP, strictPort: true, host: '127.0.0.1' }, logLevel: 'error' })
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
