@@ -6,7 +6,9 @@ SD APPS brings tasks, habits and insights together with training, nutrition, bod
 [![Latest SD APPS release](https://img.shields.io/github/v/release/Steve-Plancher/sd-apps)](https://github.com/Steve-Plancher/sd-apps/releases/latest)
 [![Repository checks](https://github.com/Steve-Plancher/sd-apps/actions/workflows/checks.yml/badge.svg)](https://github.com/Steve-Plancher/sd-apps/actions/workflows/checks.yml)
 
-![Animated demo of SD APPS switching between SDSB and SDBT](docs/images/demo.webp)
+<p align="center">
+  <img src="docs/images/demo.webp" width="320" alt="Short clip: three habits are ticked and the growth rings close, then the app flips to SDBT and two sets are swiped away for a new best">
+</p>
 
 | SDSB · Steve Digital Second Brain | SDBT · Steve Digital Body Tracker |
 | --- | --- |
