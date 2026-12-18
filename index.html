@@ -18,6 +18,14 @@
     <script>
       // Body's colours from the very first paint when the address is a Body one.
       if (/^#\/body(\/|$)/.test(location.hash)) document.documentElement.dataset.workspace = 'body'
+      // The chosen app icon (src/lib/app-icon.ts), early enough for the tab and Add to Home Screen.
+      try {
+        if (localStorage.getItem('sdsb-app-icon') === 'dark') {
+          document.querySelector('link[rel=icon]').href = '/favicon-dark.svg'
+          document.querySelector('link[rel=apple-touch-icon]').href = '/apple-touch-icon-dark.png'
+          document.querySelector('link[rel=manifest]').href = '/manifest-dark.webmanifest'
+        }
+      } catch { /* the light icon */ }
     </script>
   </head>
   <body>
