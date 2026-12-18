@@ -21,7 +21,7 @@ for (const ago of [182, 121, 60, 5]) {
   await slider.fill(String(Math.max(0, days - ago)))
   await p.waitForTimeout(2500)
   const png = await p.screenshot({ clip: { x: 12, y: 85, width: 445, height: 985 } })
-  execFileSync('magick', ['png:-', '-gravity', 'center', '-background', '#060405', '-extent', '740x985', '-quality', '86', `${out}photo-${String(ago).padStart(3, '0')}.webp`], { input: png })
+  execFileSync('magick', ['png:-', '-gravity', 'center', '-background', '#040507', '-extent', '740x985', '-quality', '86', `${out}photo-${String(ago).padStart(3, '0')}.webp`], { input: png })
 }
 await browser.close()
 server.kill()

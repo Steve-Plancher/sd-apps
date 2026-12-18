@@ -9,8 +9,8 @@ One 3D body stands behind every Body screen. Screens don't contain it; they tell
 show and float glass panels over it. If a new screen would look the same with the body
 removed, it isn't finished.
 
-Steve chose: body as the stage, always dark with a copper glow, drag-and-swipe logging,
-quiet motion with a few big moments, one line for today on Home.
+Steve chose: body as the stage, dark by default, drag-and-swipe logging, quiet motion with a few
+big moments, one line for today on Home, and **no feature may ever be lost**.
 
 ## Building a screen
 
@@ -22,7 +22,10 @@ quiet motion with a few big moments, one line for today on Home.
    forms and lists. From 44rem (`split:`) the body stands on the left and panels on the right.
 3. **Lead with one thing** in plain words or one large light number. Everything else is below it.
 4. **Panels:** `glass rounded-[26px]`. One panel per group of rows, not one per row.
-5. **Look at it** on a phone and at 779 px wide:
+5. **Prove nothing was lost.** `node scripts/compare/features.mjs` uses every feature in the old and
+   new versions (`NEW_DIST=<dist>` picks the build). Add a line there for each new feature. Reading
+   the code isn't enough: it missed three losses that this found.
+6. **Look at it** on a phone and at 779 px wide:
    `node scripts/compare/look.mjs <dist> <folder> phone|wide [screen ...]`
 
 ## Quick reference
@@ -30,7 +33,9 @@ quiet motion with a few big moments, one line for today on Home.
 | Need | Use |
 |---|---|
 | Panel / sheet, dock, card on a stack | `glass` / `glass-thick` |
-| Copper | The main action, the open tab, what's done. Nothing decorative |
+| Ember orange (`accent`) | The main action, the open tab, what's done. Nothing decorative |
+| Graphite, never brown, behind glass | Brown muddies the body's blue; orange is its opposite, so both glow |
+| Light panels | Tokens are redefined inside `.glass`, so use tokens and they just work. Words beside a panel stay light |
 | Red, ember, blue on the body | In this workout, trained in the last 3 days, at rest |
 | Big numbers | 34-58 px, `font-light`, tracking -0.05em; unit small beside it or in the label |
 | Titles | `PageTitle`, `SectionLabel`. Sentence case, no small-caps labels |

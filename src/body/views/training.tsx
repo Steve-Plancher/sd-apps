@@ -75,7 +75,7 @@ function NextWorkout({ onStart }: { onStart: () => void }) {
           <ol className="px-2">
             {routine.warmupMinutes > 0 && (
               <li className="flex min-h-[60px] items-center gap-3 px-2">
-                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-holo-back text-accent"><Footprints size={22} aria-hidden="true" /></span>
+                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface-2 text-accent"><Footprints size={22} aria-hidden="true" /></span>
                 <span className="flex-1 text-[16px] font-semibold text-ink">Walk or bike</span>
                 <span className="shrink-0 text-[14px] text-ink-secondary">{routine.warmupMinutes} min</span>
               </li>

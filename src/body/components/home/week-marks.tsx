@@ -8,7 +8,7 @@ export function WeekMarks({ visits, target, fillLast = false }: { visits: number
   return (
     <div aria-hidden="true" className="flex gap-1.5">
       {Array.from({ length: Math.min(7, Math.max(visits, target, 1)) }, (_, i) => (
-        <span key={i} className="h-2 flex-1 overflow-hidden rounded-full bg-[rgb(255_226_205/0.17)]">
+        <span key={i} className="h-2 flex-1 overflow-hidden rounded-full bg-(--track)">
           {i < visits && (
             <m.span className="block h-full origin-left rounded-full bg-accent" initial={fillLast && i === visits - 1 && !still ? { scaleX: 0 } : false}
               animate={{ scaleX: 1 }} transition={{ ...LAND, stiffness: 120, damping: 22, delay: 0.5 }} />

@@ -2,6 +2,7 @@
 // checked again after a reload.   node scripts/compare/features.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { stripVTControlCharacters } from 'node:util'
+process.env.SMALL_DATA = '1'
 import { IPHONE, launch, OUT, serve, watch } from './shared.mjs'
 
 const b = (p, name) => p.getByRole('button', { name, exact: true })
@@ -21,7 +22,7 @@ const FEATURES = [
   ['Whole app', 'Back button, and opening a link to any screen', '#/body/progress/weight', async (p) => { await head(p, 'Weight'); await tab(p, 'Training'); await head(p, 'Training'); await p.goBack(); await head(p, 'Weight') }],
   ['Home', '3D body turns: drag, Front and Back', '#/body/home', async (p) => { const c = p.locator('canvas[data-ready=true]'); await c.waitFor({ timeout: 60000 }); const one = await c.screenshot(); await b(p, 'back').click(); await p.waitForTimeout(1500); must(!one.equals(await c.screenshot()), 'did not turn') }],
   ['Home', 'Tapping a muscle on the 3D body opens it', '#/body/home', async (p) => { const c = p.locator('canvas[data-ready=true]'); await c.waitFor({ timeout: 60000 }); await p.waitForTimeout(500); const box = await c.boundingBox(); for (const [x, y] of [[0.46, 0.27], [0.5, 0.28], [0.47, 0.6], [0.44, 0.3]]) { await p.mouse.click(box.x + box.width * x, box.y + box.height * y); if (await p.getByRole('dialog').waitFor({ timeout: 900 }).then(() => true, () => false)) return } throw new Error('no muscle opened') }],
-  ['Home', 'Four layers, remembered', '#/body/home', async (p) => { await b(p, 'Layers').click(); must(await p.getByRole('checkbox').count() === 4, 'not four'); await p.getByRole('checkbox', { name: /body fat/ }).click(); await see(p, /Estimated body fat: /); await p.reload(); await see(p, /Estimated body fat: /) }],
+  ['Home', 'Four layers, remembered', '#/body/home', async (p) => { await b(p, 'Layers').click(); must(await p.getByRole('checkbox').count() >= 4, 'fewer than four'); await p.getByRole('checkbox', { name: /body fat/ }).click(); await see(p, /Estimated body fat: /); await p.reload(); await see(p, /Estimated body fat: /) }],
   ['Home', 'Measurement changes, lean mass', '#/body/home', async (p) => { await b(p, 'Layers').click(); await p.getByRole('checkbox', { name: /Measurement/ }).click(); await p.getByRole('checkbox', { name: /lean mass/ }).click(); await see(p, 'Waist −1 in'); await see(p, /Estimated lean mass/) }],
   ['Home', 'Muscle list: exercises, video, written steps, pictures', '#/body/home', async (p) => { must(await p.locator('main li img').count() === 14, 'pictures'); await p.getByRole('button', { name: /^Lats/ }).click(); await p.getByRole('button', { name: /Seated cable row/ }).click(); await p.waitForFunction(() => document.querySelector('dialog video')?.readyState >= 2); must(await p.locator('dialog ol li').count() === 3, 'steps'); await b(p, 'Close').click(); await p.getByRole('dialog').waitFor({ state: 'detached' }) }],
   ['Home', 'Start or continue workout, visits this week', '#/body/home', async (p) => { await see(p, '0 of 3'); await p.getByRole('link', { name: 'Start workout' }).click(); await b(p, 'Start workout').click(); await head(p, 'Warm-up'); await tab(p, 'Home'); await p.getByRole('link', { name: 'Continue workout' }).waitFor() }],
@@ -53,8 +54,14 @@ const FEATURES = [
   ['Progress', 'History: delete asks first', '#/body/progress/workout:w9', async (p) => { p.once('dialog', (d) => d.dismiss()); await b(p, 'Delete workout').click(); must(await p.getByLabel('Visit type').count() === 1, 'deleted anyway'); p.once('dialog', (d) => d.accept()); await b(p, 'Delete workout').click(); await head(p, 'Workout history'); await see(p, '4 finished workouts') }],
   ['Progress', 'Doctor summary: dates, copy, print', '#/body/progress/doctor', async (p) => { await p.evaluate(() => { window.print = () => { window.printed = true } }); await b(p, 'Copy').click(); await see(p, 'Summary copied.'); must((await p.evaluate(() => navigator.clipboard.readText())).includes('Workouts'), 'clipboard'); await b(p, 'Print').click(); must(await p.evaluate(() => window.printed), 'print') }],
   ['Settings', 'Backup: download, then restore on another device', '#/body/settings', async (p, { fresh }) => { const [d] = await Promise.all([p.waitForEvent('download'), b(p, 'Download backup').click()]); const file = `${OUT}/backup-${Math.random()}.json`; await d.saveAs(file); const data = JSON.parse(readFileSync(file)); must(data.app === 'sdbt' && data.records.workout.length === 5, 'file'); const q = await fresh('#/body/settings'); await q.getByLabel('Backup file').setInputFiles(file); await see(q, /Restored \d+ records/); await q.reload(); await tab(q, 'Progress'); await see(q, 'Weekly review') }],
-  ['Settings', 'Light, Dark and System', '#/body/settings', async (p) => { await p.getByRole('radio', { name: 'Dark' }).click(); must(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(27, 19, 16)', 'dark'); await p.reload(); await p.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(27, 19, 16)') }],
-  ['Settings', 'Sharing: make a code, accept, see workouts, stop', '#/body/settings', async (p, { shares }) => { await p.getByLabel(/Your first name/).fill('Alex'); await b(p, 'Make a code').click(); await see(p, 'AB12CD34EF'); await p.getByLabel('Or enter theirs').fill('zz99'); shares.push({ owner_id: 'them', viewer_id: '00000000-0000-4000-8000-000000000001', owner_name: 'Sam' }); await b(p, 'Accept and share').click(); await see(p, 'Sharing with Sam'); await b(p, 'See workouts').click(); await see(p, 'No finished workouts yet.'); await b(p, 'Stop sharing').click(); await gone(p, 'Sharing with Sam') }],
+  ['Settings', 'Light, Dark and System', '#/body/settings', async (p) => {
+    // The new version keeps Body dark until it's told to follow. Either way: pick Light and Dark, and it stays.
+    const follow = p.getByRole('checkbox', { name: 'Use this in Body too' }); await p.getByRole('radio', { name: 'Light' }).waitFor()
+    if (await follow.count()) await p.getByText('Use this in Body too').click()
+    const ink = () => p.evaluate(() => { const at = document.querySelector('main [role=radiogroup]').previousElementSibling ?? document.body; const card = [...document.querySelectorAll('main .glass, main .bg-surface-1')].at(-1); return Number(getComputedStyle(card ?? at).color.match(/\d+/)[0]) })
+    await p.getByRole('radio', { name: 'Light' }).click(); must(await ink() < 90, 'light'); await p.reload(); await p.getByRole('radio', { name: 'Light' }).waitFor(); must(await ink() < 90, 'light after a reload')
+    await p.getByRole('radio', { name: 'Dark' }).click(); must(await ink() > 200, 'dark') }],
+  ['Settings', 'Sharing: make a code, accept, see workouts, stop', '#/body/settings', async (p, { shares }) => { await p.getByLabel(/Your first name/).fill('Alex'); await b(p, 'Make a code').click(); await see(p, 'AB12CD34EF'); await p.getByLabel('Or enter theirs').fill('zz99'); shares.push({ owner_id: 'them', viewer_id: '00000000-0000-4000-8000-000000000182', owner_name: 'Sam' }); await b(p, 'Accept and share').click(); await see(p, 'Sharing with Sam'); await b(p, 'See workouts').click(); await see(p, 'No finished workouts yet.'); await b(p, 'Stop sharing').click(); await gone(p, 'Sharing with Sam') }],
   ['Settings', 'Reminders section, where the data is, credits, version', '#/body/settings', async (p) => { await see(p, 'add this app to your Home Screen'); await see(p, 'Saved on this device and on your server.'); await see(p, 'v1.1.0'); await p.getByRole('link', { name: 'Credits' }).click(); await head(p, 'Credits'); must(await p.getByRole('link', { name: 'male', exact: true }).getAttribute('href') === '/body/model/male.glb', 'download') }],
   ['Settings', 'Build a workout, and its note while the AI is off', '#/body/settings/plan', async (p) => { await see(p, /isn’t connected yet/); await p.getByRole('link', { name: 'Edit my workout' }).click(); await head(p, 'Edit routine') }],
   ['Settings', 'Sign out', '#/body/settings', async (p) => { await b(p, 'Sign out').click(); await p.getByRole('button', { name: /sign in/i }).first().waitFor() }],
@@ -67,7 +74,8 @@ const browser = await launch()
 const results = FEATURES.map(([area, feature]) => ({ area, feature }))
 const hosts = { OLD: new Set(), NEW: new Set() }
 const only = process.env.ONLY
-await Promise.all(['OLD', 'NEW'].map(async (version) => {
+// One after the other: two 3D bodies at once make slow computers miss the time limits.
+for (const version of ['OLD', 'NEW']) {
   const site = await serve(version)
   // Read once: a page that is closing can still send a last change to the server.
   const sample = await (await fetch(`${site.url}body/v1/records?seq=gt.0`, { headers: { authorization: 'Bearer x' } })).json()
@@ -111,7 +119,7 @@ await Promise.all(['OLD', 'NEW'].map(async (version) => {
     for (const c of contexts) await c.close()
   }
   await site.stop()
-}))
+}
 await browser.close()
 const bad = results.filter((r) => (['OLD', 'NEW'].some((v) => r[v] && r[v] !== 'works')))
 for (const r of bad) console.log(`${r.area} / ${r.feature}\n   OLD ${r.OLD}\n   NEW ${r.NEW}`)

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 
 const NEW = fileURLToPath(new URL('../..', import.meta.url))
-export const DIST = { OLD: `${NEW}/../secondbrain-old/node_modules/.tmp/compare`, NEW: `${NEW}/node_modules/.tmp/compare` }
+export const DIST = { OLD: `${NEW}/../secondbrain-old/node_modules/.tmp/compare`, NEW: process.env.NEW_DIST ?? `${NEW}/node_modules/.tmp/compare` }
 export const PORT = { OLD: 4111, NEW: 4112 }
 export const OUT = `${NEW}/node_modules/.tmp/compare-report`
 

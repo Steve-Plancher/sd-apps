@@ -53,8 +53,8 @@ export const saved = (page, kind) =>
   }), [`sdbt:${SESSION.user.id}`, kind])
 
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } }
-/** Body is always dark, whatever the theme setting says. */
-export const BODY_DARK = 'rgb(6, 4, 5)'
+/** Body is always dark, unless it's asked to follow the theme. */
+export const BODY_DARK = 'rgb(4, 5, 7)'
 export const GREENISH = 'rgb(247, 249, 246)'
 
 /** `records` go into localStorage, where the older version kept them, so every test starts with the copy. */

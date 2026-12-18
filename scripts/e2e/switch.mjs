@@ -35,7 +35,7 @@ try {
     check(`${size}: no loading screen mid-flip`, await p.evaluate(() => window.sawLoading), false)
     check(`${size}: Body's address, colors and title`,
       [new URL(p.url()).hash, await background(p), await p.title()], ['#/body/home', BODY_DARK, 'SDBT'])
-    check(`${size}: browser bar is dark`, await p.locator('meta[name="theme-color"]').first().getAttribute('content'), '#060405')
+    check(`${size}: browser bar is dark`, await p.locator('meta[name="theme-color"]').first().getAttribute('content'), '#040507')
     check(`${size}: no sideways scroll`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     check(`${size}: Brain's tasks aren't on the page`, await p.getByText('Water the test plant').count(), 0)
     await shot(p, `${size}-body`)
@@ -122,7 +122,7 @@ try {
   await toBody(p).click()
   await heading(p, 'Home').waitFor()
   await settled(p)
-  check('forced Dark: Body', await background(p), 'rgb(6, 4, 5)')
+  check('forced Dark: Body', await background(p), 'rgb(4, 5, 7)')
   await shot(p, 'phone-body-dark')
   await p.context().close()
 

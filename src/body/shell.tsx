@@ -64,7 +64,7 @@ export function BodyShell({ tabs, active, settingsHref, onSwitch, children }: Pr
   )
 }
 
-/** One copper shape that slides to the open tab. */
+/** One orange shape that slides to the open tab. */
 function Marker() {
   return <m.span layoutId="tab" aria-hidden="true" className="absolute inset-0 bg-accent" style={{ borderRadius: 22 }}
     transition={{ type: 'spring', stiffness: 480, damping: 38 }} />

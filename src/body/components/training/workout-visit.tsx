@@ -166,8 +166,10 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
         <SwipeCard key={`${workout.kind}:${step}`} swipe={Boolean(item) && sets.length < item!.sets}
           behind={step === 'finish' ? [] : steps.slice(steps.indexOf(step) + 1, steps.indexOf(step) + 3).map(stepName)}>
           <p className="flex justify-between gap-3 text-[14px] text-ink-secondary">
-            <span>{item ? mainMuscles(step).map((muscle) => MUSCLES[muscle]).join(', ') : workout.kind === 'short' ? 'Short visit' : 'Full visit'}</span>
-            {!stale && step !== 'finish' && <span className="shrink-0 tabular-nums">Step {steps.indexOf(step) + 1} of {steps.length - 1}</span>}
+            <span className={item ? undefined : 'hidden'}>{item && mainMuscles(step).map((muscle) => MUSCLES[muscle]).join(', ')}</span>
+            <span className="shrink-0 tabular-nums">
+              {workout.kind === 'short' ? 'Short visit' : 'Full visit'}{!stale && step !== 'finish' && `, step ${steps.indexOf(step) + 1} of ${steps.length - 1}`}
+            </span>
           </p>
           <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-[28px] leading-tight font-semibold tracking-[-0.03em] text-ink outline-none">
             {stale ? `Finish your ${prettyDay(workout.date)} visit` : stepName(step)}
