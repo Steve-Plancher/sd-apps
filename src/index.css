@@ -279,3 +279,25 @@ body {
   --flip-out: 90deg;
   --flip-in: -90deg;
 }
+
+/* Exercise pictures: fade between the start and end positions. */
+.demo-fade {
+  animation: demo-fade 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes demo-fade {
+  0%,
+  35% {
+    opacity: 0;
+  }
+  65%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-fade {
+    animation: none;
+  }
+}

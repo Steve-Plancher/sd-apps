@@ -1,8 +1,14 @@
 import { ChartColumn, Dumbbell, PersonStanding, Ruler, Utensils } from 'lucide-react'
-import { bodyHref, useBodyRoute, type BodyTab } from '@/body/router'
+import { bodyHref, useBodyRoute } from '@/body/router'
+import { BodyStoreProvider, useStoreError } from '@/body/store'
+import { BodyView } from '@/body/views/body'
+import { HomeView } from '@/body/views/home'
+import { NutritionView } from '@/body/views/nutrition'
+import { ProgressView } from '@/body/views/progress'
 import { BodySettingsView } from '@/body/views/settings'
+import { TrainingView } from '@/body/views/training'
 import { SdbtWordmark } from '@/components/brand/logo'
-import { AppShell, PageTitle, type ShellTab } from '@/components/layout/app-shell'
+import { AppShell, type ShellTab } from '@/components/layout/app-shell'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { switchWorkspace } from '@/lib/switch-workspace'
 
@@ -14,20 +20,29 @@ const TABS: ShellTab[] = [
   { tab: 'progress', label: 'Progress', href: bodyHref.progress, icon: ChartColumn },
 ]
 
-/** What each tab will hold, until its stage is built. */
-const COMING: Record<Exclude<BodyTab, 'settings'>, { title: string; text: string }> = {
-  home: { title: 'Home', text: 'Your 3D body, with today’s muscles lit up, will be here.' },
-  training: { title: 'Training', text: 'Your next workout will be ready here, one exercise at a time.' },
-  nutrition: { title: 'Nutrition', text: 'Describe or photograph a meal here to log it.' },
-  body: { title: 'Body', text: 'Sleep, weight and tape measurements will be logged here.' },
-  progress: { title: 'Progress', text: 'Visits, strength and body trends will be here.' },
+const VIEWS = {
+  home: HomeView,
+  training: TrainingView,
+  nutrition: NutritionView,
+  body: BodyView,
+  progress: ProgressView,
 }
 
-type Props = { email: string; mode: ThemeMode; onMode: (m: ThemeMode) => void }
+type Props = { userId: string; email: string; mode: ThemeMode; onMode: (m: ThemeMode) => void }
 
 /** The Body side (SDBT). It never imports Brain's data hooks or API. */
-export default function BodyWorkspace({ email, mode, onMode }: Props) {
-  const { tab } = useBodyRoute()
+export default function BodyWorkspace({ userId, ...props }: Props) {
+  return (
+    <BodyStoreProvider userId={userId}>
+      <Shell {...props} />
+    </BodyStoreProvider>
+  )
+}
+
+function Shell({ email, mode, onMode }: Omit<Props, 'userId'>) {
+  const { tab, id } = useBodyRoute()
+  const saveError = useStoreError()
+  const View = tab === 'settings' ? null : VIEWS[tab]
 
   return (
     <AppShell
@@ -38,17 +53,12 @@ export default function BodyWorkspace({ email, mode, onMode }: Props) {
       switchLabel="Switch to Brain"
       onSwitch={() => void switchWorkspace('brain')}
     >
-      {tab === 'settings' ? (
-        <BodySettingsView email={email} mode={mode} onMode={onMode} />
-      ) : (
-        <>
-          <PageTitle title={COMING[tab].title} />
-          <div className="rounded-2xl border border-border bg-surface-1 p-5">
-            <p className="text-[16px] font-semibold text-ink">Not built yet</p>
-            <p className="mt-1 text-[15px] text-ink-secondary">{COMING[tab].text}</p>
-          </div>
-        </>
+      {saveError && (
+        <p role="alert" className="mb-4 rounded-xl border border-critical/40 bg-surface-1 px-4 py-3 text-[14px] text-ink">
+          {saveError}
+        </p>
       )}
+      {View ? <View id={id} /> : <BodySettingsView email={email} mode={mode} onMode={onMode} />}
     </AppShell>
   )
 }

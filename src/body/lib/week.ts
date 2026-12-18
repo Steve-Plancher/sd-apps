@@ -1,0 +1,26 @@
+import type { Rec } from '@/body/types'
+import type { DayKey } from '@/lib/dates'
+
+const parse = (day: DayKey) => {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+const key = (d: Date): DayKey =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+export const dayKey = (date = new Date()): DayKey => key(date)
+
+export function addDays(day: DayKey, n: number): DayKey {
+  const d = parse(day)
+  d.setDate(d.getDate() + n)
+  return key(d)
+}
+
+/** Body weeks run Monday to Sunday, so Sunday's review closes the week. */
+export function weekStart(day: DayKey): DayKey {
+  return addDays(day, -((parse(day).getDay() + 6) % 7))
+}
+
+/** Finished workouts in the week starting on `monday`. Short ones count the same. */
+export const visitsInWeek = (workouts: Rec<'workout'>[], monday: DayKey) =>
+  workouts.filter((w) => w.finishedAt && weekStart(w.date) === monday)

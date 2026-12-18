@@ -1,0 +1,45 @@
+import { EXERCISE_BY_ID, EXERCISES, exercisesFor } from '@/body/data/exercises'
+import media from '@/body/data/media.json'
+import { STARTER } from '@/body/data/starter'
+import { convertLength, convertWeight, tidy } from '@/body/lib/units'
+import { addDays, weekStart } from '@/body/lib/week'
+import { BodyStore } from '@/body/store'
+import { MUSCLES, type Muscle } from '@/body/types'
+import { check } from './check'
+
+check('Sunday belongs to the week before', weekStart('2026-12-20'), '2026-12-14')
+check('Monday starts a week', weekStart('2026-12-21'), '2026-12-21')
+check('weeks cross the new year', weekStart('2027-01-02'), '2026-12-28')
+check('days cross a clock change', addDays('2026-10-31', 2), '2026-11-02')
+check('100 kg in lb', tidy(convertWeight(100, 'kg', 'lb')), '220.5')
+check('10 in to cm', tidy(convertLength(10, 'in', 'cm')), '25.4')
+
+check('exercise ids are unique', new Set(EXERCISES.map((e) => e.id)).size, EXERCISES.length)
+check('every exercise has three steps and media', EXERCISES.filter((e) => e.steps.length !== 3 || !(e.id in media)), [])
+check('every muscle has a first choice', (Object.keys(MUSCLES) as Muscle[]).filter((m) => !exercisesFor(m)[0]), [])
+check('starter exercises exist', [...STARTER.items, ...STARTER.short.items].every((i) => EXERCISE_BY_ID[i.exerciseId]))
+
+const memory = new Map<string, string>()
+let full = false
+Object.assign(globalThis, {
+  localStorage: {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (full) throw new Error('quota')
+      memory.set(k, v)
+    },
+  },
+})
+const a = new BodyStore('user-a')
+a.put('sleep', 's1', { date: '2026-12-18', hours: 7, quality: 4 })
+check('a new session reads what was saved', new BodyStore('user-a').all('sleep').map((s) => s.hours), [7])
+check('another account sees nothing', new BodyStore('user-b').all('sleep'), [])
+a.remove('sleep', 's1')
+check('a deleted record disappears', [a.all('sleep'), new BodyStore('user-a').all('sleep')], [[], []])
+full = true
+a.put('sleep', 's2', { date: '2026-12-18', hours: 6, quality: 3 })
+check('a full device says so', a.error !== null)
+full = false
+memory.set('sdbt:user-c:sleep', '{broken')
+const c = new BodyStore('user-c')
+check('damaged data is kept, not overwritten', [c.error !== null, [...memory.keys()].some((k) => k.includes('damaged'))], [true, true])
