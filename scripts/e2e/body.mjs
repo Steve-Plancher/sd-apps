@@ -73,6 +73,33 @@ await step('setup', async () => {
   await p.context().close()
 })
 
+await step('setup without tape', async () => {
+  const p = await open('#/body/home', { setup: false })
+  await heading(p, 'Set up Body').waitFor()
+  await button(p, 'Continue').click()
+  await button(p, 'Continue').click()
+  await button(p, 'Male').click()
+  await p.getByLabel('Birthday').fill('1991-06-01')
+  await p.getByLabel('Height: feet').selectOption('6')
+  await button(p, 'Continue').click()
+  await p.getByLabel('Weight (lb)').fill('230')
+  await button(p, 'Continue').click()
+  await p.getByLabel('Neck (in)', { exact: true }).fill('17')
+  const later = await p.context().newPage()
+  await later.goto(p.url())
+  check('setup: closing and reopening keeps every answer', await later.getByLabel('Neck (in)', { exact: true }).inputValue(), '17')
+  await shot(later, 'setup-tape')
+  await later.getByRole('button', { name: /^Skip until/ }).click()
+  await later.getByLabel('Your answer').selectOption('no')
+  await button(later, 'Finish setup').click()
+  await later.getByText('visits this week').waitFor()
+  check('setup: tape can wait, and what was typed is saved',
+    (await saved(later, 'reading')).map((r) => [r.site, r.value]).sort(), [['neck', 17], ['weight', 230]])
+  await tab(later, 'Body')
+  await later.getByText('1 of 8 measured').waitFor()
+  await p.context().close()
+})
+
 await step('workout', async () => {
   const p = await open('#/body/training')
   await button(p, 'Start workout').waitFor()
@@ -167,6 +194,14 @@ for (const size of ['phone', 'desktop']) await step(`every screen, ${size}`, asy
   }
   check(`${size}: all 18 screens open and fit`, true)
   check(`${size}: Body never called Brain's API`, api.requests.filter((r) => r.includes('/rest/')), [])
+  await p.context().close()
+})
+
+await step('tape reminder', async () => {
+  const p = await open('#/body/home', { records: { profile: records.profile } })
+  await p.getByRole('link', { name: /Tape measurements are due/ }).click()
+  await p.waitForFunction(() => location.hash === '#/body/body/tape')
+  check('home: shows the tape reminder until it is done', p.problems, [])
   await p.context().close()
 })
 

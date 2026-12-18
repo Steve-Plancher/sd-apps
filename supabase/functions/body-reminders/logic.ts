@@ -48,12 +48,12 @@ export function dueReminders(p: Person, now: Date): Reminder[] {
   if (p.settings.review && day === 0 && at(18 * 60)) {
     out.push({ key: `review:${monday}`, title: 'Your week is ready to look at', body: 'It takes about a minute.', url: '/#/body/progress' })
   }
-  // On the 1st, then every three days until every site has a reading this month.
+  // At 7:30, before breakfast and clear of the gym reminder. On the 1st, then every three days until every site has a reading this month.
   const month = date.slice(0, 7)
   const measured = new Set(p.readings.filter((r) => r.date.startsWith(month)).map((r) => r.site))
   const setupMonth = local(new Date(p.profile.completedAt), p.settings.timezone).date.slice(0, 7)
-  if (p.settings.tape && month > setupMonth && (Number(date.slice(8)) - 1) % 3 === 0 && at(10 * 60) && SITES.some((s) => !measured.has(s))) {
-    out.push({ key: `tape:${date}`, title: 'Tape measurements are due', body: 'Once a month is enough to see a trend.', url: '/#/body/body' })
+  if (p.settings.tape && month > setupMonth && (Number(date.slice(8)) - 1) % 3 === 0 && at(7 * 60 + 30) && SITES.some((s) => !measured.has(s))) {
+    out.push({ key: `tape:${date}`, title: 'Tape measurements are due', body: 'Do it before you eat for the most accurate numbers.', url: '/#/body/body' })
   }
   return out
 }
