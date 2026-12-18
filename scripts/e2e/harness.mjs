@@ -7,7 +7,9 @@ const API = 54399
 const APP = 4199
 const BASE = `http://127.0.0.1:${APP}/`
 const OUT = 'node_modules/.tmp/e2e-dist'
-const env = { ...process.env, VITE_SUPABASE_URL: `http://127.0.0.1:${API}`, VITE_SUPABASE_PUBLISHABLE_KEY: 'fake' }
+const env = { ...process.env, VITE_SUPABASE_URL: `http://127.0.0.1:${API}`, VITE_SUPABASE_PUBLISHABLE_KEY: 'fake',
+  // Always set, so a real address in .env.local can never reach a test.
+  VITE_BODY_API_URL: process.env.E2E_SYNC ? `http://127.0.0.1:${API}/body/v1` : '', VITE_BODY_AI_URL: '' }
 const run = (args) =>
   new Promise((ok, no) =>
     spawn('npx', args, { env, stdio: ['ignore', 'ignore', 'inherit'] }).on('exit', (c) => (c ? no(new Error(args.join(' '))) : ok())))

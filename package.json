@@ -11,7 +11,7 @@
     "test:recurrence": "esbuild scripts/check-recurrence.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-recurrence.mjs --log-level=error && node node_modules/.tmp/check-recurrence.mjs",
     "test:workspace": "esbuild scripts/check-workspace.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-workspace.mjs --log-level=error \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" && node node_modules/.tmp/check-workspace.mjs",
     "test:body": "node scripts/body/run.mjs",
-    "test:e2e": "node scripts/e2e/switch.mjs && node scripts/e2e/body.mjs",
+    "test:e2e": "node scripts/e2e/switch.mjs && node scripts/e2e/body.mjs && E2E_SYNC=1 node scripts/e2e/sync.mjs",
     "release": "bash scripts/release.sh"
   },
   "dependencies": {
