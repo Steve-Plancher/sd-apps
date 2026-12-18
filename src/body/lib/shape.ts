@@ -1,4 +1,5 @@
-import type { TapeSite } from '@/body/types'
+import { latest, readingIn } from '@/body/lib/measure'
+import { TAPE_SITES, type Reading, type TapeSite } from '@/body/types'
 
 export type Ring = { y: number; cm: number; points: number[][] }
 export type ModelRings = { height: number; sites: Record<TapeSite, Ring> }
@@ -13,13 +14,36 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t)
 }
 
+export function modelHeightScale(heightCm: number | undefined, model: ModelRings): number {
+  return heightCm && heightCm > 0 && Number.isFinite(heightCm) ? clamp(heightCm / (model.height * 100), 0.9, 1.1) : 1
+}
+
+export function tapeForShape(readings: readonly Reading[]): Partial<Record<TapeSite, number>> {
+  const weight = latest(readings, 'weight')
+  const weights = readings.filter(({ site }) => site === 'weight')
+  const currentKg = weight && readingIn(weight, 'kg')
+  const tape: Partial<Record<TapeSite, number>> = {}
+  for (const site of TAPE_SITES) {
+    const entry = latest(readings, site)
+    if (!entry) continue
+    const cm = readingIn(entry, 'cm')
+    if (cm === null) continue
+    const baseline = weight && weight.date > entry.date ? latest(weights.filter(({ date }) => date <= entry.date), 'weight') : undefined
+    const priorKg = baseline && readingIn(baseline, 'kg')
+    const change = priorKg && currentKg ? clamp(Math.sqrt(currentKg / priorKg), 0.975, 1.025) : 1
+    tape[site] = cm * change
+  }
+  return tape
+}
+
 /** Compare a person's tape with the model's, scaled to the same height. A likeness, so changes are capped. */
-export function shapeOffsets(tapeCm: Partial<Record<TapeSite, number>>, heightCm: number, model: ModelRings): Offsets {
+export function shapeOffsets(tapeCm: Partial<Record<TapeSite, number>>, heightCm: number | undefined, model: ModelRings): Offsets {
+  if (!heightCm || !Number.isFinite(heightCm) || heightCm <= 0) return {}
   const scale = (model.height * 100) / heightCm
   const out: Offsets = {}
   for (const [site, ring] of Object.entries(model.sites) as [TapeSite, Ring][]) {
     const cm = tapeCm[site]
-    if (cm && Number.isFinite(scale)) out[site] = clamp((cm * scale - ring.cm) / (2 * Math.PI * 100), MIN, MAX)
+    if (cm && cm > 0 && Number.isFinite(cm)) out[site] = clamp((cm * scale - ring.cm) / (2 * Math.PI * 100), MIN, MAX)
   }
   return out
 }
@@ -45,9 +69,11 @@ export function offsetField(model: ModelRings, offsets: Offsets): (x: number, y:
   ])
   const arm = along([[y('wrist') - 0.05, 0], [y('wrist'), at('wrist')], [y('arm'), at('arm')], [H * 0.8, at('arm') * 0.5]])
   const inner = (site: TapeSite) => Math.min(...model.sites[site].points.map((p) => p[0]))
-  const slope = (inner('arm') - inner('wrist')) / (y('arm') - y('wrist'))
+  const armEdge = inner('arm')
+  const armY = y('arm')
+  const slope = (armEdge - inner('wrist')) / (armY - y('wrist'))
   return (px, py) => {
-    const edge = inner('arm') + slope * (py - y('arm'))
+    const edge = armEdge + slope * (py - armY)
     const isArm = smooth(edge - 0.02, edge + 0.005, Math.abs(px)) * smooth(H * 0.4, H * 0.43, py) * (1 - smooth(H * 0.78, H * 0.83, py))
     return trunk(py) * (1 - isArm) + arm(py) * isArm
   }

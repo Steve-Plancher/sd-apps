@@ -20,6 +20,7 @@ export type SceneState = {
   lean: boolean
   rings: { site: TapeSite; trend: 'up' | 'down' | 'same' }[]
   offsets: Offsets
+  heightScale: number
 }
 
 const VERTEX = /* glsl */ `
@@ -71,13 +72,14 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`
 
-const isMuscle = (name: string): name is Muscle => name in MUSCLES
+const isMuscle = (name: string): name is Muscle => Object.hasOwn(MUSCLES, name)
 
 /** The hologram. Draws only when something changes, so it costs no battery at rest. */
 export class BodyScene {
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20)
+  private body = new THREE.Group()
   private controls: OrbitControls
   private composer: EffectComposer
   private bloom: UnrealBloomPass
@@ -90,7 +92,10 @@ export class BodyScene {
   private slowFrames = 0
   private disposed = false
   private resize: ResizeObserver
+  private taps = new AbortController()
   private shapeKey = ''
+  private tapeKey = ''
+  private fitted = false
   private canvas: HTMLCanvasElement
   private model: 'male' | 'female'
 
@@ -107,7 +112,8 @@ export class BodyScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.scene.background = this.colors.back
-    this.scene.add(this.tape)
+    this.body.add(this.tape)
+    this.scene.add(this.body)
 
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.target.set(0, 0.86, 0)
@@ -156,16 +162,33 @@ export class BodyScene {
     this.controls.minDistance = distance * 0.4
     this.controls.maxDistance = distance * 1.15
     const offset = this.camera.position.clone().sub(this.controls.target)
-    if (offset.length() < 0.1 || !this.solid.length) offset.set(0.43, 0.13, 0.9)
-    this.camera.position.copy(this.controls.target).add(offset.setLength(distance))
+    const zoom = this.fitted ? THREE.MathUtils.clamp(offset.length(), this.controls.minDistance, this.controls.maxDistance) : distance
+    if (!this.fitted) offset.set(0.43, 0.13, 0.9)
+    this.camera.position.copy(this.controls.target).add(offset.setLength(zoom))
+    this.fitted = true
     this.draw()
   }
 
   async load() {
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/body/model/${this.model}.glb`)
+    try {
+      if (!this.disposed) this.addModel(gltf.scene)
+    } finally {
+      gltf.scene.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return
+        object.geometry.dispose()
+        const materials: THREE.Material[] = Array.isArray(object.material) ? object.material : [object.material]
+        for (const material of materials) material.dispose()
+      })
+    }
     if (this.disposed) return
-    gltf.scene.updateMatrixWorld(true)
-    for (const node of [...gltf.scene.children]) {
+    await this.renderer.compileAsync(this.scene, this.camera)
+    this.draw()
+  }
+
+  private addModel(model: THREE.Group) {
+    model.updateMatrixWorld(true)
+    for (const node of model.children) {
       const source = node instanceof THREE.Mesh ? node : node.children.find((c) => c instanceof THREE.Mesh)
       if (!source) continue
       const geometry = this.unpack(source as THREE.Mesh)
@@ -184,10 +207,9 @@ export class BodyScene {
           normals: geometry.attributes.normal.array as Float32Array,
         })
       }
-      this.scene.add(mesh)
+      this.body.add(mesh)
     }
-    await this.renderer.compileAsync(this.scene, this.camera)
-    this.draw()
+    if (!this.solid.length) throw new Error('Body model is empty')
   }
 
   /** Compressed vertices to plain metres, so tape offsets can be added. */
@@ -204,7 +226,7 @@ export class BodyScene {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(p, 3))
     geometry.setAttribute('normal', new THREE.BufferAttribute(n, 3))
-    geometry.setIndex(mesh.geometry.index)
+    geometry.setIndex(mesh.geometry.index?.clone() ?? null)
     return geometry
   }
 
@@ -227,9 +249,11 @@ export class BodyScene {
   }
 
   update(state: SceneState) {
-    const field = offsetField(RINGS[this.model], state.offsets)
     const key = JSON.stringify(state.offsets)
-    if (key !== this.shapeKey && this.solid.length) {
+    const tapeKey = JSON.stringify(state.rings)
+    const redrawTape = key !== this.shapeKey || tapeKey !== this.tapeKey
+    const field = redrawTape ? offsetField(RINGS[this.model], state.offsets) : null
+    if (key !== this.shapeKey && field && this.solid.length) {
       this.shapeKey = key
       for (const { mesh, base, normals, part } of this.solid) {
         const position = mesh.geometry.attributes.position
@@ -246,12 +270,16 @@ export class BodyScene {
         mesh.geometry.computeBoundingSphere()
       }
     }
+    this.body.scale.y = state.heightScale
     for (const { mesh, part } of this.solid) {
       if (part === 'muscle') (mesh.material as THREE.ShaderMaterial).uniforms.uLean.value = state.lean ? 1 : 0
     }
     for (const [name, mesh] of this.muscles) mesh.material.uniforms.uLevel.value = state.highlight[name] ?? 0
     if (this.skin) this.skin.uniforms.uFat.value = state.fat ?? 0
-    this.drawTape(state, field)
+    if (redrawTape && field) {
+      this.tapeKey = tapeKey
+      this.drawTape(state, field)
+    }
     this.draw()
   }
 
@@ -285,18 +313,27 @@ export class BodyScene {
   }
 
   private listenForTaps(onPick: (m: Muscle) => void) {
-    let from: [number, number] | null = null
+    let from: { id: number; x: number; y: number } | null = null
     const ray = new THREE.Raycaster()
-    this.canvas.addEventListener('pointerdown', (e) => { from = e.isPrimary ? [e.clientX, e.clientY] : null })
+    const options = { signal: this.taps.signal }
+    this.canvas.addEventListener('pointerdown', (e) => {
+      from = e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null
+    }, options)
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) from = null
+    }, options)
+    this.canvas.addEventListener('pointercancel', () => { from = null }, options)
     this.canvas.addEventListener('pointerup', (e) => {
-      if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 8) return
+      const start = from
+      from = null
+      if (start?.id !== e.pointerId || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return
       const r = this.canvas.getBoundingClientRect()
+      if (!r.width || !r.height) return
       ray.setFromCamera(
         new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera)
-      const hit = ray.intersectObjects(this.solid.filter((s) => s.part === 'muscle').map((s) => s.mesh), false)
-        .find((h) => isMuscle(h.object.name))
+      const hit = ray.intersectObjects([...this.muscles.values()], false)[0]
       if (hit) onPick(hit.object.name as Muscle)
-    })
+    }, options)
   }
 
   dispose() {
@@ -304,11 +341,13 @@ export class BodyScene {
     cancelAnimationFrame(this.frame)
     this.resize.disconnect()
     this.controls.dispose()
+    this.taps.abort()
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
       o.geometry.dispose()
       ;(o.material as THREE.Material).dispose()
     })
+    for (const pass of this.composer.passes) pass.dispose()
     this.composer.dispose()
     this.renderer.dispose()
   }

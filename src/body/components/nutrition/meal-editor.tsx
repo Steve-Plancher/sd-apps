@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Sheet } from '@/body/components/exercise-media'
-import { editNutrition, emptyFood, parseNutrient } from '@/body/lib/nutrition'
+import { editNutrition, emptyFood, mealFoods, nutrientValue, parseNutrient } from '@/body/lib/nutrition'
 import { newId } from '@/body/store'
 import type { FoodItem } from '@/body/types'
 import { prettyDay, type DayKey } from '@/lib/dates'
@@ -16,16 +16,25 @@ type Props = {
   notice: string
   day?: DayKey
   onClose: () => void
-  onSave: (draft: MealDraft) => boolean
+  onSave: (draft: MealDraft) => string
 }
 
-const makeRow = (item = emptyFood()): Row => ({
-  id: newId(), item, calories: String(item.calories ?? ''), protein: String(item.protein ?? ''),
-})
+const makeRow = (food = emptyFood()): Row => {
+  const item = { ...food, name: food.name ?? '', portion: food.portion ?? '',
+    calories: nutrientValue(food.calories, 'calories'), protein: nutrientValue(food.protein, 'protein') }
+  return { id: newId(), item, calories: String(item.calories ?? ''), protein: String(item.protein ?? '') }
+}
+
+function rowNutrient(row: Row, field: 'calories' | 'protein') {
+  return row[field] === String(row.item[field] ?? '') ? row.item[field] : parseNutrient(row[field], field)
+}
 
 export function MealEditor({ draft, editing, notice, day, onClose, onSave }: Props) {
   const [name, setName] = useState(draft.name)
-  const [rows, setRows] = useState(() => draft.items.map((item) => makeRow(item)))
+  const [rows, setRows] = useState(() => {
+    const items = mealFoods(draft.items)
+    return items.length ? items.map(makeRow) : [makeRow()]
+  })
   const [error, setError] = useState('')
   const update = (id: string, change: (row: Row) => Row) =>
     setRows((previous) => previous.map((row) => row.id === id ? change(row) : row))
@@ -39,17 +48,15 @@ export function MealEditor({ draft, editing, notice, day, onClose, onSave }: Pro
         setError('Give each food a name, or remove the empty row.')
         return
       }
-      const calories = parseNutrient(row.calories, 'calories')
-      const protein = parseNutrient(row.protein, 'protein')
+      const calories = rowNutrient(row, 'calories')
+      const protein = rowNutrient(row, 'protein')
       if (calories === undefined || protein === undefined) {
         setError(`Enter calories from 0 to ${FOOD_LIMITS.calories.toLocaleString()} and protein from 0 to ${FOOD_LIMITS.protein.toLocaleString()} g, or leave the field blank.`)
         return
       }
       items.push(editNutrition({ ...row.item, name: food, portion: row.item.portion.trim() }, calories, protein))
     }
-    if (!onSave({ ...draft, name: name.trim() || items[0]?.name || 'Meal', items })) {
-      setError('This device couldn’t save the meal. Your edits are still here.')
-    }
+    setError(onSave({ ...draft, name: name.trim() || items[0]?.name || 'Meal', items }))
   }
 
   return (
@@ -63,8 +70,8 @@ export function MealEditor({ draft, editing, notice, day, onClose, onSave }: Pro
         </label>
 
         {rows.map((row, index) => {
-          const nextCalories = parseNutrient(row.calories, 'calories')
-          const nextProtein = parseNutrient(row.protein, 'protein')
+          const nextCalories = rowNutrient(row, 'calories')
+          const nextProtein = rowNutrient(row, 'protein')
           const isEstimate = nextCalories !== undefined && nextProtein !== undefined
             && (nextCalories !== null || nextProtein !== null)
             && editNutrition(row.item, nextCalories, nextProtein).estimated

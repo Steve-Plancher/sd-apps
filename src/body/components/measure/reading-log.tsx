@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Field, MeasurementField, SelectField, panel, primary } from '@/body/components/measure/fields'
 import { History } from '@/body/components/measure/history'
-import { SITE_LABELS, decimal, newestFirst, positive } from '@/body/lib/measure'
+import { SITE_LABELS, decimal, newestFirst, positive, validDay } from '@/body/lib/measure'
+import { dayKey } from '@/body/lib/week'
 import { newId, useRecords, useStore } from '@/body/store'
 import { TAPE_SITES, type Profile, type Reading, type Rec, type TapeSite } from '@/body/types'
 import type { DayKey } from '@/lib/dates'
@@ -27,7 +28,7 @@ export function ReadingLog({ profile, today, site }: Props & { site: Reading['si
   const readings = useRecords('reading')
   const entries = useMemo(() => newestFirst(readings.filter((entry) => entry.site === site)), [readings, site])
   const [status, setStatus] = useState('')
-  const unit = site === 'weight' ? profile.weightUnit : profile.lengthUnit
+  const unit = site === 'weight' ? profile.weightUnit ?? 'lb' : profile.lengthUnit ?? 'in'
 
   function save(reading: Reading, id: string) {
     store.put('reading', id, reading)
@@ -44,6 +45,7 @@ export function ReadingLog({ profile, today, site }: Props & { site: Reading['si
         remove={(entry) => {
           store.remove('reading', entry.id)
           setStatus(store.error ? '' : 'Entry deleted.')
+          return !store.error
         }} />
     </div>
   )
@@ -57,34 +59,38 @@ function ReadingFields({ site, model, unit: preferredUnit, entry, today, save }:
   today: DayKey
   save: (reading: Reading, id: string) => boolean
 }) {
-  const [value, setValue] = useState(entry ? String(entry.value) : '')
-  const [date, setDate] = useState(entry?.date ?? today)
-  const [unit, setUnit] = useState(preferredUnit)
+  const [editedValue, setValue] = useState<string | null>(null)
+  const [editedDate, setDate] = useState<DayKey | null>(null)
+  const [editedUnit, setUnit] = useState<Reading['unit'] | null>(null)
   const [error, setError] = useState('')
   const pendingId = useRef<string | undefined>(undefined)
   const name = SITE_LABELS[site].toLowerCase()
+  const value = editedValue ?? String(entry?.value ?? '')
+  const date = editedDate ?? entry?.date ?? today
+  const unit = editedUnit ?? preferredUnit
 
   function commit(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault()
+    const currentDay = dayKey()
+    const logDate = editedDate ?? entry?.date ?? currentDay
     const number = decimal(value)
-    if (!positive(number) || !date || date > today) {
+    if (!positive(number) || !validDay(logDate) || logDate > currentDay) {
       setError(!positive(number) ? `Enter a number greater than zero for ${name}.` : 'Choose today or an earlier date.')
       return
     }
-    if (entry && number === entry.value && date === entry.date) {
+    if (entry && number === entry.value && logDate === entry.date) {
       setError('')
       return
     }
     const id = entry?.id ?? (pendingId.current ??= newId())
-    if (!save({ site, unit, value: number, date }, id)) {
+    if (!save({ site, unit, value: number, date: logDate }, id)) {
       setError('This entry could not be saved. Free some space, then try again.')
       return
     }
     setError('')
-    if (!entry) {
-      pendingId.current = undefined
-      setValue('')
-    }
+    pendingId.current = undefined
+    setValue(null)
+    if (entry) setDate(null)
   }
 
   const fields = (
