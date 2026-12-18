@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Flame, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { SectionLabel } from '@/components/layout/app-shell'
+import { SectionLabel } from '@/components/layout/stage-shell'
 import type { Brain } from '@/hooks/use-brain'
 import { currentStreak, fromKey, lastNDays, longestStreak, monthGrid, prettyDay, today } from '@/lib/dates'
 import { href } from '@/lib/router'
@@ -23,7 +23,7 @@ export function HabitDetailView({ brain, habitId }: { brain: Brain; habitId: num
     return (
       <>
         {back}
-        <p className="rounded-2xl border border-border bg-surface-1 px-4 py-6 text-center text-[15px] text-ink-muted">
+        <p className="glass rounded-[26px] px-4 py-6 text-center text-[15px] text-ink-muted">
           {brain.loading ? 'Loading…' : 'This habit doesn’t exist any more.'}
         </p>
       </>
@@ -52,7 +52,7 @@ export function HabitDetailView({ brain, habitId }: { brain: Brain; habitId: num
       {back}
       <h1 className="mb-5 text-[28px] leading-tight font-bold tracking-tight break-words text-ink">{habit.name}</h1>
 
-      <section className="flex items-center gap-4 rounded-2xl border border-border bg-surface-1 p-4">
+      <section className="flex items-center gap-4 glass rounded-[26px] p-4">
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface-2">
           <Flame size={28} className={streak > 0 ? 'fill-current text-streak-icon' : 'text-ink-muted'} aria-hidden="true" />
         </span>
@@ -65,7 +65,7 @@ export function HabitDetailView({ brain, habitId }: { brain: Brain; habitId: num
         </div>
       </section>
 
-      <section className="mt-3 grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-surface-1 py-3.5 text-center">
+      <section className="mt-3 grid grid-cols-3 divide-x divide-border glass rounded-[26px] py-3.5 text-center">
         {[
           [`${thisWeek}/7`, 'This week'],
           [`${monthPct}%`, 'This month'],
@@ -79,7 +79,7 @@ export function HabitDetailView({ brain, habitId }: { brain: Brain; habitId: num
       </section>
 
       <SectionLabel>History</SectionLabel>
-      <section className="rounded-2xl border border-border bg-surface-1 p-4">
+      <section className="glass rounded-[26px] p-4">
         <div className="mb-3 flex items-center justify-between">
           <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="flex h-9 w-9 items-center justify-center rounded-full text-accent hover:bg-surface-2">
             <ChevronLeft size={20} />

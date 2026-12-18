@@ -1,16 +1,8 @@
 // A stand-in for Supabase with made-up data, so tests never touch the live database.
 import { createServer } from 'node:http'
+import { brainApi } from './fake-brain.mjs'
 
 const USER = { id: '00000000-0000-4000-8000-000000000001', email: 'test@example.com', aud: 'authenticated', role: 'authenticated' }
-const TASKS = [
-  { id: 1, title: 'Water the test plant', notes: '', done: false, priority: 'none', due_date: null, due_time: null,
-    repeat_every: null, repeat_unit: null, created_at: '2026-12-01T12:00:00Z', completed_at: null, sort_order: 0 },
-]
-const HABITS = [
-  { id: 1, name: 'Test habit', color: 'brand', target_per_week: 7, archived: false, created_at: '2026-12-01T12:00:00Z', sort_order: 0 },
-]
-const SETTINGS = { reminder_offsets: [60], default_due_time: '09:00:00', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }
-
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 const expires_at = Math.floor(Date.now() / 1000) + 86400
 export const SESSION = {
@@ -56,12 +48,12 @@ export function startFakeServer(port) {
     requests.push(`${req.method} ${path}`)
     if (bodyServer.dead) return
     if (path.startsWith('/body/v1/')) return void bodyApi(req, url, res)
-    const table = path.replace('/rest/v1/', '')
-    const body =
-      table === 'tasks' ? TASKS : table === 'habits' ? HABITS : table === 'user_settings' ? SETTINGS
-      : path === '/auth/v1/user' ? USER : path === '/auth/v1/token' ? SESSION : []
-    res.setHeader('content-type', 'application/json')
-    res.end(JSON.stringify(body))
+    const answer = async () => {
+      if (path.startsWith('/rest/v1/') && await brainApi(req, url, res)) return
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify(path === '/auth/v1/user' ? USER : path === '/auth/v1/token' ? SESSION : path.startsWith('/functions/v1/') ? { sent: 1 } : []))
+    }
+    void answer()
   })
   return new Promise((r) => server.listen(port, '127.0.0.1', () => r({ requests, close: () => server.close() })))
 }

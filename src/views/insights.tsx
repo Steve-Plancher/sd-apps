@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { HabitHeatmap } from '@/components/dashboard/habit-heatmap'
 import { TrendChart, type TrendPoint } from '@/components/dashboard/trend-chart'
-import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
+import { PageTitle, SectionLabel } from '@/components/layout/stage-shell'
 import type { Brain } from '@/hooks/use-brain'
 import { fromKey, lastNDays, longestStreak, toKey, WEEKDAY_NAMES, weekdayTotals } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -89,7 +89,7 @@ export function InsightsView({ brain }: { brain: Brain }) {
         ))}
       </div>
 
-      <section className="mt-4 rounded-2xl border border-border bg-surface-1 p-4">
+      <section className="mt-4 glass rounded-[26px] p-4">
         <h2 className="text-[16px] font-bold text-ink">Habits completed</h2>
         <p className="mb-3 text-[13px] text-ink-muted">
           {range === 'year' ? 'Check-ins per week' : 'Per day'}, {r.noun}
@@ -97,7 +97,7 @@ export function InsightsView({ brain }: { brain: Brain }) {
         <TrendChart data={points} max={max} unit={unit} />
       </section>
 
-      <section className="mt-3 rounded-2xl border border-border bg-surface-1 p-4">
+      <section className="mt-3 glass rounded-[26px] p-4">
         <h2 className="text-[16px] font-bold text-ink">Consistency</h2>
         <p className="mb-3 text-[13px] text-ink-muted">
           Each day shaded by how many habits you did, {range === 'year' ? 'last 12 months' : 'last 3 months'}
@@ -106,7 +106,7 @@ export function InsightsView({ brain }: { brain: Brain }) {
       </section>
 
       <SectionLabel>Highlights</SectionLabel>
-      <dl className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-1">
+      <dl className="divide-y divide-border overflow-hidden glass rounded-[26px]">
         {[
           ['Completion rate', `${stats.rate}%`],
           ['Tasks completed', String(stats.tasksDone)],

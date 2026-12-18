@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronLeft, Clock, Flag, Repeat, StickyNote, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { SectionLabel } from '@/components/layout/app-shell'
+import { SectionLabel } from '@/components/layout/stage-shell'
 import { CheckCircle } from '@/components/ui/check-circle'
 import type { Brain } from '@/hooks/use-brain'
 import { href } from '@/lib/router'
@@ -59,7 +59,7 @@ export function TaskDetailView({ brain, taskId }: { brain: Brain; taskId: number
     return (
       <>
         {back}
-        <p className="rounded-2xl border border-border bg-surface-1 px-4 py-6 text-center text-[15px] text-ink-muted">
+        <p className="glass rounded-[26px] px-4 py-6 text-center text-[15px] text-ink-muted">
           {brain.loading ? 'Loading…' : 'This task doesn’t exist any more.'}
         </p>
       </>
@@ -84,7 +84,7 @@ export function TaskDetailView({ brain, taskId }: { brain: Brain; taskId: number
     <>
       {back}
 
-      <section className="flex items-start gap-3 rounded-2xl border border-border bg-surface-1 px-4 py-3">
+      <section className="flex items-start gap-3 glass rounded-[26px] px-4 py-3">
         <div className="pt-2.5">
           <CheckCircle
             checked={task.done}
@@ -115,7 +115,7 @@ export function TaskDetailView({ brain, taskId }: { brain: Brain; taskId: number
       </section>
 
       <SectionLabel>Due date</SectionLabel>
-      <section className="rounded-2xl border border-border bg-surface-1 p-4">
+      <section className="glass rounded-[26px] p-4">
         <div className="flex items-center gap-3">
           <CalendarDays size={20} className={due?.overdue ? 'text-critical' : 'text-accent'} aria-hidden="true" />
           <p className={cn('flex-1 text-[16px] font-semibold', due?.overdue ? 'text-critical' : 'text-ink')}>
@@ -196,7 +196,7 @@ export function TaskDetailView({ brain, taskId }: { brain: Brain; taskId: number
       </section>
 
       <SectionLabel>Note</SectionLabel>
-      <section className="rounded-2xl border border-border bg-surface-1 p-4">
+      <section className="glass rounded-[26px] p-4">
         <label className="flex cursor-pointer items-center gap-3">
           <StickyNote size={20} className={noteOpen ? 'text-accent' : 'text-ink-muted'} aria-hidden="true" />
           <span className="flex-1 text-[16px] font-semibold text-ink">Add a note</span>
@@ -255,7 +255,7 @@ export function TaskDetailView({ brain, taskId }: { brain: Brain; taskId: number
       </section>
 
       <SectionLabel>Repeat</SectionLabel>
-      <section className="rounded-2xl border border-border bg-surface-1 p-4">
+      <section className="glass rounded-[26px] p-4">
         <label className="flex cursor-pointer items-center gap-3">
           <Repeat size={20} className={repeating ? 'text-accent' : 'text-ink-muted'} aria-hidden="true" />
           <span className="flex-1 text-[16px] font-semibold text-ink">Repeats</span>

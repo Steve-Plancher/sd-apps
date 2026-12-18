@@ -1,6 +1,6 @@
 import { ChevronLeft, Repeat } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { PageTitle } from '@/components/layout/app-shell'
+import { PageTitle } from '@/components/layout/stage-shell'
 import { api, type TaskCompletion } from '@/lib/api'
 import { toKey } from '@/lib/dates'
 import { href } from '@/lib/router'
@@ -58,13 +58,13 @@ export function HistoryView() {
 
       {state === 'loading' && <p className="px-4 text-[15px] text-ink-muted">Loading…</p>}
       {state === 'error' && (
-        <p className="rounded-2xl border border-border bg-surface-1 px-4 py-6 text-center text-[15px] text-critical" role="alert">
+        <p className="glass rounded-[26px] px-4 py-6 text-center text-[15px] text-critical" role="alert">
           {message}
         </p>
       )}
 
       {state === 'ready' && rows.length === 0 && (
-        <p className="rounded-2xl border border-border bg-surface-1 px-4 py-6 text-center text-[15px] text-ink-muted">
+        <p className="glass rounded-[26px] px-4 py-6 text-center text-[15px] text-ink-muted">
           Nothing here yet. Tick a task off and it shows up.
         </p>
       )}
@@ -72,7 +72,7 @@ export function HistoryView() {
       {[...days.entries()].map(([day, entries]) => (
         <section key={day} className="mb-5">
           <h2 className="mb-2 px-4 text-[13px] font-semibold tracking-wide text-ink-muted uppercase">{dayLabel(day)}</h2>
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-1">
+          <ul className="divide-y divide-border overflow-hidden glass rounded-[26px]">
             {entries.map((row) => (
               <li key={row.id} className="flex min-h-[52px] items-center gap-3 px-4 py-2.5">
                 <span className="min-w-0 flex-1 text-[16px] break-words text-ink">{row.title}</span>

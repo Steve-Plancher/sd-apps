@@ -1,6 +1,7 @@
 // Builds the app against the fake server and opens it in Chromium. Shared by every browser test.
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
+import { brainServer } from './fake-brain.mjs'
 import { SESSION, startFakeServer } from './fake-server.mjs'
 
 const API = 54399
@@ -56,10 +57,13 @@ const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, heig
 /** Body is always dark, unless it's asked to follow the theme. */
 export const BODY_DARK = 'rgb(4, 5, 7)'
 export const GREENISH = 'rgb(247, 249, 246)'
+export const BRAIN_DARK = 'rgb(4, 7, 6)'
+export { brainServer }
 
 /** `records` go into localStorage, where the older version kept them, so every test starts with the copy. */
 /** A fresh signed-in (by default) page; every request outside this machine is refused and reported. */
-export async function open(hash = '', { size = 'phone', signedIn = true, setup = true, records = {}, theme, ...options } = {}) {
+export async function open(hash = '', { size = 'phone', signedIn = true, setup = true, records = {}, theme, brain, ...options } = {}) {
+  brainServer.reset(brain)
   const context = await browser.newContext({ viewport: SIZES[size], hasTouch: size === 'phone', colorScheme: 'light', ...options })
   const page = await context.newPage()
   page.problems = []

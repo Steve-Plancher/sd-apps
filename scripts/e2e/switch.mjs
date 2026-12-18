@@ -1,6 +1,6 @@
 // Run with: npm run test:e2e   (add SHOTS=<folder> to save screenshots)
 // The logo switch, and Brain staying as it was.
-import { api, check, BODY_DARK, fail, finish, GREENISH, heading, open, shot } from './harness.mjs'
+import { api, check, BODY_DARK, BRAIN_DARK, fail, finish, GREENISH, heading, open, shot } from './harness.mjs'
 
 const toBody = (p) => p.getByRole('button', { name: 'Switch to Body' })
 const toBrain = (p) => p.getByRole('button', { name: 'Switch to Brain' })
@@ -118,7 +118,7 @@ try {
 
   p = await open('', { theme: 'dark' })
   await toBody(p).waitFor()
-  check('forced Dark: Brain', await background(p), 'rgb(15, 23, 20)')
+  check('forced Dark: Brain', await background(p), BRAIN_DARK)
   await toBody(p).click()
   await heading(p, 'Home').waitFor()
   await settled(p)

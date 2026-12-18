@@ -52,7 +52,7 @@ sync are live; the AI and reminders are **written but not installed** (`supabase
 - The address decides the side: `#/body/...` is Body, everything else is Brain (`src/lib/workspace.ts`).
 - `src/body/` is its own chunk. It must never import Brain's hooks or `lib/api.ts`, and Brain must never
   import Body's data. They share only the sign-in (`src/body/cloud.ts`), theme, shell and UI tokens.
-- **Body data is local-first.** `src/body/store.tsx` saves each change to localStorage at once, per account.
+- **Body data is local-first.** `src/body/store.tsx` saves each change to IndexedDB (Dexie) at once, per account.
   `sync.ts` then sends it to Body's own database (`VITE_BODY_API_URL`), where the newest edit wins.
   Settings also has a backup file. `src/body/types.ts` holds the stored shapes: add optional
   fields, never rename or repurpose one.

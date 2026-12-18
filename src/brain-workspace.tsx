@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { ChartColumn, ListChecks, Sprout, X } from 'lucide-react'
 import { SdsbWordmark } from '@/components/brand/logo'
-import { AppShell, type ShellTab } from '@/components/layout/app-shell'
+import { RingsStage } from '@/brain/stage'
+import { StageShell, type ShellTab } from '@/components/layout/stage-shell'
+import { AppMotion, PageIn, useTabPop } from '@/components/motion'
 import { Toast } from '@/components/ui/toast'
 import { useBrain } from '@/hooks/use-brain'
 import { useSettings } from '@/hooks/use-settings'
@@ -32,13 +35,29 @@ type Props = {
 
 export function BrainWorkspace({ active, email, mode, onMode }: Props) {
   const brain = useBrain()
-  const route = useRoute()
   const settings = useSettings()
 
   if (!active) return null
+  return <AppMotion><Screen brain={brain} settings={settings} email={email} mode={mode} onMode={onMode} /></AppMotion>
+}
+
+type ScreenProps = Omit<Props, 'active'> & { brain: ReturnType<typeof useBrain>; settings: ReturnType<typeof useSettings> }
+
+function Screen({ brain, settings, email, mode, onMode }: ScreenProps) {
+  const route = useRoute()
+  // Slide in from the side the tab is on; pages within a tab just rise.
+  const [seen, setSeen] = useState({ tab: route.tab, slide: 0 })
+  if (seen.tab !== route.tab) {
+    const at = (t: string) => TABS.findIndex((x) => x.tab === t)
+    setSeen({ tab: route.tab, slide: at(route.tab) < 0 || at(seen.tab) < 0 ? 0 : at(route.tab) > at(seen.tab) ? 18 : -18 })
+  }
+  const slide = seen.tab === route.tab ? seen.slide : 0
+  const page = `${route.tab}/${'taskId' in route ? route.taskId : 'habitId' in route ? route.habitId : 'page' in route ? route.page : ''}`
+  useTabPop(route.tab)
 
   return (
-    <AppShell
+    <StageShell
+      stage={<RingsStage />}
       tabs={TABS}
       active={route.tab}
       settingsHref={href.settings}
@@ -49,7 +68,7 @@ export function BrainWorkspace({ active, email, mode, onMode }: Props) {
       {brain.error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-3 rounded-xl border border-critical/40 bg-surface-1 px-4 py-3 text-[14px] text-ink"
+          className="mb-4 flex items-start gap-3 glass rounded-2xl px-4 py-3 text-[14px] text-ink"
         >
           <span className="flex-1">
             <span className="font-semibold text-critical">Something didn’t save.</span> {brain.error}
@@ -60,6 +79,7 @@ export function BrainWorkspace({ active, email, mode, onMode }: Props) {
         </div>
       )}
 
+      <PageIn key={page} slide={slide}>
       {route.tab === 'today' &&
         ('taskId' in route ? <TaskDetailView brain={brain} taskId={route.taskId} /> : <TodayView brain={brain} />)}
       {route.tab === 'habits' &&
@@ -76,7 +96,9 @@ export function BrainWorkspace({ active, email, mode, onMode }: Props) {
         />
       )}
 
+      </PageIn>
+
       <Toast toast={brain.toast} onDismiss={brain.dismissToast} />
-    </AppShell>
+    </StageShell>
   )
 }
