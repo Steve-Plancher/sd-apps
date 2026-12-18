@@ -22,11 +22,11 @@ so local testing touches real data.
 
 ## Shape
 
-Three tabs, matching the iOS mockups: **Today** (progress ring, tasks — tap one to edit its title, due date and priority — today’s
-habit checks), **Habits** (7-day rows; tap → per-habit detail with streak,
-stats and a tickable month calendar) and **Insights** (Week/Month/Year trend,
-consistency heatmap, highlights). Phones get a bottom tab bar; wider screens
-get the tabs in the header.
+Three tabs: **Today** (tasks, swipe right to tick; today's habits), **Habits** (this week per habit; tap → streak,
+stats and a tickable month calendar) and **Insights** (Week/Month/Year rate, trend, consistency map, highlights).
+Behind every Brain screen stand the **growth rings** (`src/brain/`), one small shader drawn from real habits. Use the
+`sdsb-look` skill before touching a Brain screen. Both sides share the frame (`components/layout/stage-shell.tsx`,
+`lib/room.ts`) and motion (`components/motion.tsx`). Phones get a floating tab bar; from 44rem the stage sits left, panels right.
 
 ```
 supabase/migrations/   schema + RLS (the source of truth for the database)
@@ -70,7 +70,9 @@ sync are live; the AI and reminders are **written but not installed** (`supabase
 - Body fat is an estimate, shown as a range and never for under-18s. Say "size change", never "muscle gained".
 - Body's palette is the `[data-workspace='body']` block in `src/index.css`; `--holo-*` is the 3D body.
 
-Checks: `npm run test:body` (logic, plus the real schema in an in-memory Postgres), `npm run test:workspace`,
+Steve's rule: **no feature may ever be lost**. `scripts/e2e/brain-features.mjs` and `scripts/compare/features.mjs` use every one; add new ones there.
+
+Checks: `npm run test:rings`, `npm run test:body` (logic, plus the real schema in an in-memory Postgres), `npm run test:workspace`,
 and `npm run test:e2e` (Chromium against a fake server with made-up data, never the live database). Codex's
 sandbox can't start Chromium, so run the browser tests from the main session.
 

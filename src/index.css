@@ -68,7 +68,7 @@
 
   --ring-line: #b4c6bd;
   --ring-lit: #2f7d6a;
-  --ring-hot: #e0a02c;
+  --ring-hot: #0d3b30;
 }
 
 @media (prefers-color-scheme: dark) {
