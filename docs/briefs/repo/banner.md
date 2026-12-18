@@ -1,0 +1,11 @@
+# Job: the SD APPS banner
+**Your files:** `docs/images/sd-apps-banner.png` (2560x1280, under 1.5 MB), `docs/images/social-preview.png` (1280x640, under 900 KB), and their sources in `branding/sd-apps/`.
+One calm, premium, dark banner for a GitHub page. Background: near-black graphite (#040507 to #0b0f12). Left half glows softly green (#5bdca4) with large, thin, tilted tree growth rings fading into the dark. Right half glows softly orange (#ff8145) with the same kind of rings turning into long muscle-like fibres. They meet quietly in the middle. No people, no phones, no extra icons, no fake interface, no text in the generated picture.
+You may generate the background with your image tool. Then compose the rest yourself as SVG and render it with `rsvg-convert` and `magick`, so the text and logos are exact: the SDSB mark (`public/brand/sdsb-dark.svg`) left and the SDBT mark (`public/brand/sdbt-dark.svg`) right, equal height, with "SDSB" / "Second brain" and "SDBT" / "Body tracker" beside them; centred above, "SD APPS" large in Manrope semibold with tight spacing, and one line: "One app for your mind, one for your body." Font: `public/fonts/Manrope-Variable.ttf`, text turned to outlines. White text #f5f7fa, second lines #c6ccd6. Keep 8% clear at every edge, and nothing important where GitHub crops (top and bottom 10%).
+Look at both pictures yourself at full size and at 600 px wide before finishing: spacing, legibility, banding.
+
+## Rules
+- The repo is PUBLIC. Never write: server names, VM numbers, private IP addresses, file paths on a server or a home folder, container or database admin commands, email addresses, account ids, or where a weakness is. "A self-hosted Supabase behind a Cloudflare Tunnel" is as specific as it gets.
+- Change ONLY "Your files". No git, browser, dev server, other agents. No new npm dependencies. Network only if the job says so.
+- Plain, short sentences. Only claims you checked in the code. Both apps are equal: SDSB (Steve Digital Second Brain: tasks, habits, insights) and SDBT (Steve Digital Body Tracker: training, nutrition, body, progress). Together they are "SD APPS", one codebase, one version, flipped by tapping the logo.
+- End with a 3-line handback: made, files, blockers.
