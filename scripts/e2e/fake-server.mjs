@@ -39,6 +39,10 @@ async function bodyApi(req, url, res) {
   res.end('[]')
 }
 
+const usedCodes = new Set()
+/** Passwords that were saved, oldest first. */
+export const passwords = []
+
 export function startFakeServer(port) {
   const requests = []
   const server = createServer((req, res) => {
@@ -52,6 +56,21 @@ export function startFakeServer(port) {
     if (bodyServer.dead) return
     if (path.startsWith('/body/v1/')) return void bodyApi(req, url, res)
     const answer = async () => {
+      // Codes from emails: "good-…" works once, anything else has run out.
+      if (path === '/auth/v1/verify') {
+        let raw = ''
+        for await (const part of req) raw += part
+        const { token_hash: code } = JSON.parse(raw)
+        res.setHeader('content-type', 'application/json')
+        if (!code?.startsWith('good-') || usedCodes.has(code)) return res.writeHead(403).end(JSON.stringify({ code: 403, error_code: 'otp_expired', msg: 'Email link is invalid or has expired' }))
+        usedCodes.add(code)
+        return res.end(JSON.stringify({ ...SESSION, user: { ...USER, user_metadata: { name: 'Alex' } } }))
+      }
+      if (path === '/auth/v1/user' && req.method === 'PUT') {
+        let raw = ''
+        for await (const part of req) raw += part
+        passwords.push(JSON.parse(raw).password)
+      }
       if (path.startsWith('/rest/v1/') && await brainApi(req, url, res)) return
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify(path === '/auth/v1/user' ? USER : path === '/auth/v1/token' ? SESSION : path.startsWith('/functions/v1/') ? { sent: 1 } : []))

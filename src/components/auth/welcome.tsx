@@ -86,7 +86,7 @@ export function Welcome({ link, session, onDone }: { link: EmailLink; session: S
   }
 
   if (forgot) return <ForgotPassword onBack={() => setForgot(false)} />
-  if (tour) return <AuthScene><WelcomeTour name={tour.name} onDone={onDone} /></AuthScene>
+  if (tour) return <WelcomeTour name={tour.name} onDone={onDone} />
 
   return (
     <AuthScene>
