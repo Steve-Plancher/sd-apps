@@ -2,6 +2,7 @@
 //   POST + x-cron-secret (pg_cron, every five minutes)
 // It reads only Body's database, through Body's own API.
 import webpush from 'npm:web-push@3.6.7'
+import { deliverPush, pushEndpoint } from '../_shared/push.ts'
 import { dueReminders, reminderReadSince, type Person, type Settings } from './logic.ts'
 
 const env = (name: string) => {
@@ -45,7 +46,11 @@ async function deviceKey(endpoint: string): Promise<string> {
 async function remind(user: User, now: Date) {
   if (!user.morning && !user.before && !user.review && !user.tape) return 0
   const owner = `user_id=eq.${user.user_id}`
-  const devices = await list<Device>(`push_subscriptions?select=endpoint,p256dh,auth&${owner}&order=endpoint`)
+  const stored = await list<Device>(`push_subscriptions?select=endpoint,p256dh,auth&${owner}&order=endpoint`)
+  const devices = stored.flatMap((device) => {
+    const url = pushEndpoint(device.endpoint)
+    return url ? [{ ...device, url }] : []
+  })
   if (!devices.length) return 0
   const since = reminderReadSince(now, user.timezone)
   const mine = `records?select=kind,data&${owner}&deleted=is.false`
@@ -72,18 +77,19 @@ async function remind(user: User, now: Date) {
         body: JSON.stringify({ user_id: user.user_id, key: claim }),
       })
       if (!claimed.length) continue
+      let status: number | undefined
       try {
-        await webpush.sendNotification({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
-          payload, { TTL: 900, timeout: 15_000 })
+        const request = webpush.generateRequestDetails({ endpoint: device.url.href, keys: { p256dh: device.p256dh, auth: device.auth } },
+          payload, { TTL: 900 })
+        status = await deliverPush(device.url, request)
+      } catch { /* A failed send releases the claim so the next run can retry. */ }
+      if (status !== undefined && status >= 200 && status < 300) {
         sent++
-      } catch (err) {
-        const status = (err as { statusCode?: number }).statusCode
-        if (status === 404 || status === 410) {
-          await api(`push_subscriptions?${owner}&endpoint=eq.${encodeURIComponent(device.endpoint)}`, { method: 'DELETE' })
-        } else {
-          await api(`reminder_log?${owner}&key=eq.${encodeURIComponent(claim)}`, { method: 'DELETE' })
-          console.error('push failed', status)
-        }
+      } else if (status === 404 || status === 410) {
+        await api(`push_subscriptions?${owner}&endpoint=eq.${encodeURIComponent(device.endpoint)}`, { method: 'DELETE' })
+      } else {
+        await api(`reminder_log?${owner}&key=eq.${encodeURIComponent(claim)}`, { method: 'DELETE' })
+        console.error('push failed', status)
       }
     }
   }

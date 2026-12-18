@@ -7,6 +7,8 @@
 // secret, not a user JWT; the test path verifies the user's token itself.
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2.116.0'
+import { deliverPush, pushEndpoint } from '../_shared/push.ts'
+import { testPushDevices } from './test-push.ts'
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -42,34 +44,47 @@ function reminderTitle(offsetMinutes: number): string {
 }
 
 /** Push to every device the user enabled; forget devices the push service says are gone. */
-async function pushToUser(userId: string, payload: Payload) {
+async function pushToUser(userId: string, payload: Payload, testAgent?: string) {
   const { data: subs, error } = await admin
     .from('push_subscriptions')
-    .select('id, endpoint, p256dh, auth')
+    .select('id, endpoint, p256dh, auth, user_agent')
     .eq('user_id', userId)
+    .order('id', { ascending: testAgent === undefined })
   if (error) throw error
 
-  let sent = 0
-  let removed = 0
-  for (const s of subs ?? []) {
+  const devices = (subs ?? []).flatMap((s) => {
+    const endpoint = pushEndpoint(s.endpoint)
+    return endpoint ? [{ ...s, url: endpoint }] : []
+  })
+  const payloadJson = JSON.stringify(payload)
+  const send = async (s: (typeof devices)[number]) => {
     try {
-      await webpush.sendNotification(
-        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        JSON.stringify(payload),
+      const request = webpush.generateRequestDetails(
+        { endpoint: s.url.href, keys: { p256dh: s.p256dh, auth: s.auth } },
+        payloadJson,
         { TTL: 60 * 60, urgency: 'high' },
       )
-      sent++
-    } catch (err) {
-      const status = (err as { statusCode?: number }).statusCode
+      const status = await deliverPush(s.url, request)
+      if (status >= 200 && status < 300) return 'sent'
       if (status === 404 || status === 410) {
-        await admin.from('push_subscriptions').delete().eq('id', s.id)
-        removed++
-      } else {
-        console.error('push failed', status, (err as Error).message)
+        const { error: removeError } = await admin.from('push_subscriptions').delete().eq('id', s.id)
+        if (removeError) throw removeError
+        return 'removed'
       }
+      console.error('push failed', status)
+    } catch {
+      console.error('push failed')
     }
+    return 'failed'
   }
-  return { devices: subs?.length ?? 0, sent, removed }
+  const results: Awaited<ReturnType<typeof send>>[] = []
+  if (testAgent !== undefined) {
+    results.push(...await Promise.all(testPushDevices(devices, testAgent).map(send)))
+  } else {
+    for (const device of devices) results.push(await send(device))
+  }
+  return { devices: devices.length, sent: results.filter((r) => r === 'sent').length,
+    removed: results.filter((r) => r === 'removed').length }
 }
 
 async function runReminders() {
@@ -119,15 +134,19 @@ Deno.serve(async (req) => {
     const { data: userData, error: userError } = await admin.auth.getUser(token)
     if (userError || !userData.user) return json({ error: 'sign in first' }, 401)
 
+    const { data: allowed, error: cooldownError } = await admin.rpc('claim_test_push', { p_user: userData.user.id })
+    if (cooldownError) throw cooldownError
+    if (allowed !== true) return json({ error: 'Test notification unavailable' }, 429)
+
     const result = await pushToUser(userData.user.id, {
       title: 'SDSB notifications are on',
       body: 'This is how a task reminder will look.',
       url: '/#/today',
       tag: 'sdsb-test',
-    })
+    }, req.headers.get('user-agent')?.slice(0, 200) ?? '')
     return json(result)
-  } catch (err) {
-    console.error(err)
-    return json({ error: (err as Error).message }, 500)
+  } catch {
+    console.error('reminders unavailable')
+    return json({ error: 'Reminders unavailable' }, 500)
   }
 })
