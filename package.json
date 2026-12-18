@@ -1,12 +1,21 @@
 {
-  "name": "sdsb",
+  "name": "sd-apps",
   "private": true,
   "version": "1.3.0",
+  "description": "Steve Digital Second Brain for tasks, habits, and insights. Steve Digital Body Tracker for training, nutrition, body, and progress.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Steve-Plancher/sd-apps.git"
+  },
+  "homepage": "https://sdsb.vercel.app",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "check-public": "node scripts/check-public.mjs",
+    "check-version": "node scripts/check-version.mjs",
     "preview": "vite preview",
     "test:recurrence": "esbuild scripts/check-recurrence.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-recurrence.mjs --log-level=error && node node_modules/.tmp/check-recurrence.mjs",
     "test:workspace": "esbuild scripts/check-workspace.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-workspace.mjs --log-level=error \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" && node node_modules/.tmp/check-workspace.mjs",
