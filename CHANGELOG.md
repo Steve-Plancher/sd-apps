@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### SDSB and SDBT
+
+- A proper welcome for invited people: a friendly email, a page to choose a password, and a short tour with drawn steps for putting the app on a phone.
+- Forgot password, on the sign-in page.
+- Newer versions of the parts the apps are built from.
+
 ## v1.6.0 - 2026-12-18
 
 ### SDSB and SDBT
