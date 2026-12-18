@@ -7,4 +7,4 @@ export const buildDate = () =>
   new Date(BUILD_TIME).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** The release on GitHub that matches this build. */
-export const releaseUrl = `https://github.com/Steve-Plancher/sdsb/releases/tag/v${APP_VERSION}`
+export const releaseUrl = `https://github.com/Steve-Plancher/sd-apps/releases/tag/v${APP_VERSION}`
