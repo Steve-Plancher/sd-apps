@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.8.0 - 2026-12-18
+
 Type: New features
 
 ### SDSB and SDBT

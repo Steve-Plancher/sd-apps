@@ -1,7 +1,7 @@
 {
   "name": "sd-apps",
   "private": true,
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Steve Digital Second Brain for tasks, habits, and insights. Steve Digital Body Tracker for training, nutrition, body, and progress.",
   "repository": {
     "type": "git",
