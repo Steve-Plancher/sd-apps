@@ -46,10 +46,12 @@ export function validateRoutine(value: unknown, equipment?: readonly string[]): 
   }
 }
 
-export function installRoutine(draft: Routine, id: string, previous: readonly Rec<'routine'>[],
-  save: (id: string, routine: Routine) => boolean,
-): boolean {
-  return save(id, { ...draft, active: true }) && previous.every((routine) => save(routine.id, { ...routine, active: false }))
+export async function installRoutine(draft: Routine, id: string, previous: readonly Rec<'routine'>[],
+  save: (id: string, routine: Routine) => Promise<boolean>,
+): Promise<boolean> {
+  if (!await save(id, { ...draft, active: true })) return false
+  for (const routine of previous) if (!await save(routine.id, { ...routine, active: false })) return false
+  return true
 }
 
 async function request(input: object, getToken: GetToken, signal: AbortSignal): Promise<unknown> {

@@ -1,9 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 import { ChartColumn, Dumbbell, PersonStanding, Ruler, Utensils } from 'lucide-react'
 import { ErrorBoundary } from '@/body/components/error-boundary'
 import { getToken } from '@/body/cloud'
+import { BodyMotion, PageIn, useTabPop } from '@/body/motion'
 import { bodyHref, useBodyRoute } from '@/body/router'
-import { BodyStoreProvider, useProfile, useStore, useStoreError } from '@/body/store'
+import { BodyStoreProvider, openBodyStore, useProfile, useStore, useStoreError } from '@/body/store'
 import { bodyApiUrl, startSync, type SyncState } from '@/body/sync'
 import { BodyView } from '@/body/views/body'
 import { HomeView } from '@/body/views/home'
@@ -35,11 +36,14 @@ const VIEWS = {
 
 type Props = { userId: string; email: string; mode: ThemeMode; onMode: (m: ThemeMode) => void }
 
+/** Open the account's saved data ahead of the flip, so the first screen is ready with it. */
+export const prepareBody = (userId: string) => openBodyStore(userId)
+
 /** The Body side (SDBT). It never imports Brain's data hooks or API. */
 export default function BodyWorkspace({ userId, ...props }: Props) {
   return (
     <BodyStoreProvider userId={userId}>
-      <Shell userId={userId} {...props} />
+      <BodyMotion><Shell userId={userId} {...props} /></BodyMotion>
     </BodyStoreProvider>
   )
 }
@@ -60,6 +64,7 @@ function Shell({ userId, email, mode, onMode }: Props) {
     setSeen({ tab, slide: at(tab) < 0 || at(seen.tab) < 0 ? 0 : at(tab) > at(seen.tab) ? 18 : -18 })
   }
   const slide = seen.tab === tab ? seen.slide : 0
+  useTabPop(tab)
   const View = tab === 'settings' ? null : VIEWS[tab]
 
   return (
@@ -80,7 +85,7 @@ function Shell({ userId, email, mode, onMode }: Props) {
         <BodySettingsView id={id} userId={userId} email={email} mode={mode} onMode={onMode} sync={sync} />
       ) : profile ? (
         <ErrorBoundary key={`${tab}/${id ?? ''}`}>
-          <div className="page-in" style={{ '--from': `${slide}px` } as CSSProperties}><View id={id} /></div>
+          <PageIn slide={slide}><View id={id} /></PageIn>
         </ErrorBoundary>
       ) : arriving ? (
         <p role="status" className="py-20 text-center text-[16px] text-ink-secondary">Getting your data…</p>

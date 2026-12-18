@@ -14,6 +14,7 @@ import { modelHeightScale, shapeOffsets, tapeForShape } from '@/body/lib/shape'
 import { activeRoutine, openWorkout } from '@/body/lib/training'
 import { tidy } from '@/body/lib/units'
 import { visitsInWeek, weekStart } from '@/body/lib/week'
+import { PageIn } from '@/body/motion'
 import { bodyHref, bodyHrefTo } from '@/body/router'
 import { useProfile, useRecords } from '@/body/store'
 import { MUSCLES, TAPE_SITES, type Muscle, type TapeSite } from '@/body/types'
@@ -107,10 +108,10 @@ export function HomeView(_props: { id?: string }) {
           </button>
         </div>
         {menu && (
-          <div id="layer-menu" role="group" aria-label="Layers" onKeyDown={(e) => {
+          <PageIn id="layer-menu" role="group" aria-label="Layers" onKeyDown={(e) => {
             if (e.key === 'Escape') { setMenu(false); layerButton.current?.focus() }
           }}
-            className="page-in absolute top-16 right-3 w-64 rounded-2xl border border-border bg-surface-1 p-1.5 shadow-lg">
+            className="absolute top-16 right-3 w-64 rounded-2xl border border-border bg-surface-1 p-1.5 shadow-lg">
             {(Object.keys(LAYERS) as Layer[]).map((layer) => {
               const on = layers.includes(layer)
               const missing = (layer === 'fat' || layer === 'lean') && !estimate ? 'Needs weight and tape'
@@ -129,7 +130,7 @@ export function HomeView(_props: { id?: string }) {
                 </button>
               )
             })}
-          </div>
+          </PageIn>
         )}
       </section>
 

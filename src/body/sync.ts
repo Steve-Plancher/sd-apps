@@ -43,7 +43,7 @@ export async function syncOnce(store: BodyStore, url: string, getToken: GetToken
   const call = <T>(path: string, init: RequestInit = {}) =>
     bodyRequest<T>(`${url}/${path}`, getToken, { ...init, signal }, get, store.userId)
 
-  for (let rows = store.unsent(PAGE); rows.length; rows = store.unsent(PAGE)) {
+  for (let rows = await store.unsent(PAGE); rows.length; rows = await store.unsent(PAGE)) {
     const accepted = await call<ServerRow[]>('rpc/sync_records', {
       method: 'POST', body: JSON.stringify({ p_rows: rows }),
     })
@@ -52,7 +52,7 @@ export async function syncOnce(store: BodyStore, url: string, getToken: GetToken
     if (!rows.every((row) => keys.has(JSON.stringify([row.kind, row.id])))) {
       throw new Error('The server did not confirm every record.')
     }
-    store.markSent(rows, accepted)
+    await store.markSent(rows, accepted)
   }
   for (;;) {
     const after = store.cursor
@@ -62,7 +62,7 @@ export async function syncOnce(store: BodyStore, url: string, getToken: GetToken
     if (!rows.every((row, i) => Number.isSafeInteger(row.seq) && row.seq > (i ? rows[i - 1].seq : after))) {
       throw new Error('The server returned an invalid sync cursor.')
     }
-    store.receive(rows)
+    await store.receive(rows)
   }
 }
 

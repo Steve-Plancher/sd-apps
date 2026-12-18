@@ -57,7 +57,7 @@ export function startFakeServer(port) {
     const table = path.replace('/rest/v1/', '')
     const body =
       table === 'tasks' ? TASKS : table === 'habits' ? HABITS : table === 'user_settings' ? SETTINGS
-      : path === '/auth/v1/user' ? USER : []
+      : path === '/auth/v1/user' ? USER : path === '/auth/v1/token' ? SESSION : []
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify(body))
   })

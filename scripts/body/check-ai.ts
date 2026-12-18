@@ -82,13 +82,13 @@ check('selected equipment excludes all unselected categories', [machines.exercis
 const validatedRoutine = validateRoutine(routine)
 const oldRoutine = { ...validatedRoutine, id: 'old', active: true, updatedAt: '2026-12-18T12:00:00.000Z' }
 const writes: [string, boolean][] = []
-check('a failed draft write leaves the old routine active', installRoutine(validatedRoutine, 'new', [oldRoutine], (id, next) => {
+check('a failed draft write leaves the old routine active', await installRoutine(validatedRoutine, 'new', [oldRoutine], async (id, next) => {
   writes.push([id, next.active])
   return false
 }), false)
 check('retiring the old routine happens only after saving the new one', writes, [['new', true]])
 writes.length = 0
-check('retry uses the same draft ID and turns off the previous routine', installRoutine(validatedRoutine, 'new', [oldRoutine], (id, next) => {
+check('retry uses the same draft ID and turns off the previous routine', await installRoutine(validatedRoutine, 'new', [oldRoutine], async (id, next) => {
   writes.push([id, next.active])
   return true
 }))

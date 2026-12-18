@@ -20,7 +20,7 @@ export function ProfileEditor({ profile }: { profile: Rec<'profile'> }) {
   const scheduleIssue = scheduleError(draft)
   const personalIssue = personalError(draft)
 
-  function update(patch: Partial<ProfileDraft>, group: Group) {
+  async function update(patch: Partial<ProfileDraft>, group: Group) {
     const current = store.all('profile').find((entry) => entry.id === profile.id)
     if (!current) return
     const changes = { ...pending[group], ...patch }
@@ -32,9 +32,11 @@ export function ProfileEditor({ profile }: { profile: Rec<'profile'> }) {
       return
     }
     const heightEdited = patch.lengthUnit === undefined && ('cm' in patch || 'feet' in patch || 'inches' in patch)
-    store.put('profile', profile.id, { ...current, ...profilePatch(next, changes, heightEdited) })
-    setPending({ ...pending, [group]: store.error ? changes : undefined })
-    setStatus(store.error ? 'The change could not be saved.' : 'Profile updated.')
+    // The field keeps showing what was typed while the database stores it.
+    setPending((now) => ({ ...now, [group]: changes }))
+    const saved = await store.update('profile', profile.id, (stored) => stored && { ...stored, ...profilePatch(next, changes, heightEdited) })
+    if (saved) setPending((now) => now[group] === changes ? { ...now, [group]: undefined } : now)
+    setStatus(saved ? 'Profile updated.' : 'The change could not be saved.')
   }
 
   return (

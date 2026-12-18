@@ -11,7 +11,7 @@
     "test:recurrence": "esbuild scripts/check-recurrence.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-recurrence.mjs --log-level=error && node node_modules/.tmp/check-recurrence.mjs",
     "test:workspace": "esbuild scripts/check-workspace.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.tmp/check-workspace.mjs --log-level=error \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" && node node_modules/.tmp/check-workspace.mjs",
     "test:body": "node scripts/body/run.mjs",
-    "test:e2e": "node scripts/e2e/switch.mjs && node scripts/e2e/body.mjs && E2E_SYNC=1 node scripts/e2e/sync.mjs",
+    "test:e2e": "node scripts/e2e/switch.mjs && node scripts/e2e/body.mjs && E2E_SYNC=1 node scripts/e2e/sync.mjs && node scripts/e2e/offline.mjs",
     "release": "bash scripts/release.sh"
   },
   "dependencies": {
@@ -20,7 +20,9 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
+    "dexie": "^4.4.7",
     "lucide-react": "^1.47.0",
+    "motion": "^15.0.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "recharts": "^3.10.1",
@@ -36,10 +38,15 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.1",
     "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
     "oxlint": "^1.81.0",
     "playwright-core": "^1.66.1",
     "typescript": "~6.0.2",
-    "vite": "^8.3.0"
+    "vite": "^8.3.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

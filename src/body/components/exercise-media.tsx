@@ -1,7 +1,9 @@
 import { CirclePlay, X } from 'lucide-react'
+import * as m from 'motion/react-m'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { EXERCISE_BY_ID } from '@/body/data/exercises'
 import media from '@/body/data/media.json'
+import { SheetIn } from '@/body/motion'
 
 type Media = { type: string; count?: number; author: string; license: string }
 export const mediaFor = (exerciseId: string) => Object.hasOwn(media, exerciseId) ? (media as Record<string, Media>)[exerciseId] : undefined
@@ -13,29 +15,38 @@ export function ExerciseMedia({ exerciseId }: { exerciseId: string }) {
 }
 
 function Demonstration({ exerciseId }: { exerciseId: string }) {
-  const m = mediaFor(exerciseId)
+  const demo = mediaFor(exerciseId)
   const name = EXERCISE_BY_ID[exerciseId]?.name ?? ''
   const [failed, setFailed] = useState<number[]>([])
-  const frames = Array.from({ length: m?.count ?? 1 }, (_, index) => index).filter((index) => !failed.includes(index))
-  if (!m || !frames.length) return null
+  const frames = Array.from({ length: demo?.count ?? 1 }, (_, index) => index).filter((index) => !failed.includes(index))
+  if (!demo || !frames.length) return null
   const src = `/body/exercises/${exerciseId}`
   return (
     <figure>
       <div className="relative aspect-video overflow-hidden rounded-xl bg-surface-2">
-        {m.type === 'video' ? (
+        {demo.type === 'video' ? (
           <DemoVideo src={src} label={`How to do: ${name}`} onError={() => setFailed([0])} />
         ) : (
           frames.map((i, index) => (
-            <img key={i} src={`${src}-${i}.webp`} alt={index === 0 ? `How to do: ${name}` : ''}
-              onError={() => setFailed((previous) => [...previous, i])}
-              style={{ animationIterationCount: 2 }}
-              className={`absolute inset-0 h-full w-full object-contain ${index === 1 ? 'demo-fade motion-reduce:hidden' : ''}`} />
+            <DemoFrame key={i} fades={index === 1} src={`${src}-${i}.webp`} alt={index === 0 ? `How to do: ${name}` : ''}
+              onError={() => setFailed((previous) => [...previous, i])} />
           ))
         )}
       </div>
-      <figcaption className="mt-1 text-[12px] text-ink-muted">{m.author}, wger.de, {m.license}</figcaption>
+      <figcaption className="mt-1 text-[12px] text-ink-muted">{demo.author}, wger.de, {demo.license}</figcaption>
     </figure>
   )
+}
+
+const FRAME = 'absolute inset-0 h-full w-full object-contain'
+
+/** The end position fades in and back out over the start position once, then stays. */
+function DemoFrame({ fades, ...image }: { fades: boolean; src: string; alt: string; onError: () => void }) {
+  const [shown, setShown] = useState(false)
+  if (!fades) return <img {...image} className={FRAME} />
+  return <m.img {...image} className={`${FRAME} motion-reduce:hidden`} initial={{ opacity: 0 }}
+    animate={{ opacity: shown ? 1 : [0, 0, 1, 1] }} onAnimationComplete={() => setShown(true)}
+    transition={shown ? { duration: 0 } : { duration: 2.4, times: [0, 0.35, 0.65, 1], ease: 'easeInOut', repeat: 1, repeatType: 'reverse' }} />
 }
 
 function DemoVideo({ src, label, onError }: { src: string; label: string; onError: () => void }) {
@@ -92,10 +103,10 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     return () => dialog?.close()
   }, [])
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose() }}
+    <SheetIn ref={ref} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose() }}
       onPointerDown={(e) => { backdrop.current = e.target === e.currentTarget }}
       onClick={(e) => { if (backdrop.current && e.target === e.currentTarget) onClose() }}
-      className="m-auto mb-0 max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface-1 p-0 text-ink backdrop:bg-holo-back/50 sm:mb-auto sm:rounded-3xl">
+      className="m-auto mb-0 max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface-1 p-0 text-ink backdrop:bg-[color-mix(in_srgb,var(--holo-back)_calc(var(--dim,0.5)*100%),transparent)] sm:mb-auto sm:rounded-3xl">
       <div className="p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-[20px] font-bold tracking-tight">{title}</h2>
@@ -106,6 +117,6 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         </div>
         {children}
       </div>
-    </dialog>
+    </SheetIn>
   )
 }

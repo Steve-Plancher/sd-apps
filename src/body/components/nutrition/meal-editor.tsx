@@ -16,7 +16,7 @@ type Props = {
   notice: string
   day?: DayKey
   onClose: () => void
-  onSave: (draft: MealDraft) => string
+  onSave: (draft: MealDraft) => Promise<string>
 }
 
 const makeRow = (food = emptyFood()): Row => {
@@ -39,7 +39,7 @@ export function MealEditor({ draft, editing, notice, day, onClose, onSave }: Pro
   const update = (id: string, change: (row: Row) => Row) =>
     setRows((previous) => previous.map((row) => row.id === id ? change(row) : row))
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const items: FoodItem[] = []
     for (const row of rows) {
@@ -56,7 +56,7 @@ export function MealEditor({ draft, editing, notice, day, onClose, onSave }: Pro
       }
       items.push(editNutrition({ ...row.item, name: food, portion: row.item.portion.trim() }, calories, protein))
     }
-    setError(onSave({ ...draft, name: name.trim() || items[0]?.name || 'Meal', items }))
+    setError(await onSave({ ...draft, name: name.trim() || items[0]?.name || 'Meal', items }))
   }
 
   return (

@@ -19,8 +19,8 @@ export function YourData({ sync }: { sync: SyncState }) {
   const [message, setMessage] = useState('')
   const [restoring, setRestoring] = useState(false)
 
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(store.backup())], { type: 'application/json' }))
+  const download = async () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(await store.backup())], { type: 'application/json' }))
     const a = document.createElement('a')
     a.href = url
     a.download = `sdbt-backup-${dayKey()}.json`
@@ -34,7 +34,7 @@ export function YourData({ sync }: { sync: SyncState }) {
   const restore = async (file: File) => {
     setRestoring(true)
     try {
-      const n = store.restore(JSON.parse(await file.text()))
+      const n = await store.restore(JSON.parse(await file.text()))
       setMessage(store.error ?? (n ? `Restored ${n} ${n === 1 ? 'record' : 'records'}.` : 'Everything in that backup is already here.'))
     } catch {
       setMessage('This file couldn’t be restored. Choose an SDBT backup file.')

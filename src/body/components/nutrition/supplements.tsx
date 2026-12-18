@@ -18,21 +18,20 @@ export function Supplements({ day, logDay, onNotice }: { day: DayKey; logDay: ()
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
 
-  function log(entry: Entry) {
-    store.put('supplement', newId(), { ...entry, date: logDay() })
-    const failed = Boolean(store.error)
+  async function log(entry: Entry) {
+    const failed = !await store.put('supplement', newId(), { ...entry, date: logDay() })
     setError(failed ? 'This device couldn’t save the supplement.' : '')
     onNotice(failed ? '' : `${entry.name} added to supplements.`)
     return !failed
   }
 
-  function add(event: FormEvent<HTMLFormElement>) {
+  async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!name.trim() || !amount.trim()) {
       setError('Enter a name and amount.')
       return
     }
-    if (log({ name: name.trim(), amount: amount.trim() })) {
+    if (await log({ name: name.trim(), amount: amount.trim() })) {
       setName('')
       setAmount('')
     }
@@ -42,7 +41,7 @@ export function Supplements({ day, logDay, onNotice }: { day: DayKey; logDay: ()
     <>
       <SectionLabel>Supplements</SectionLabel>
       <div className={`${cardClass} divide-y divide-border`}>
-        <form onSubmit={add} className="p-4">
+        <form onSubmit={(event) => void add(event)} className="p-4">
           <div className="grid grid-cols-2 gap-2">
             <label className="min-w-0 text-[14px] font-semibold text-ink">
               Name
@@ -66,7 +65,7 @@ export function Supplements({ day, logDay, onNotice }: { day: DayKey; logDay: ()
                 key={JSON.stringify([item.name, item.amount])}
                 type="button"
                 className={`${actionClass} min-w-0 border border-border text-left`}
-                onClick={() => log(item)}
+                onClick={() => void log(item)}
                 aria-label={`Log ${item.name}, ${item.amount} again`}
               >
                 <Plus size={16} className="shrink-0" aria-hidden="true" />

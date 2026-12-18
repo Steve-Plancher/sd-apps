@@ -22,9 +22,18 @@ export function pushSupport(): PushSupport {
 }
 
 export function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    void navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('service worker failed', err))
-  }
+  // The service worker is made by the build, so there is none under `npm run dev`.
+  if (!('serviceWorker' in navigator) || import.meta.env.DEV) return
+  const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src
+  // A waiting version takes over once it hears from a page of its own version.
+  const offer = (worker: ServiceWorker | null) => worker?.postMessage({ type: 'PAGE_VERSION', entry })
+  void navigator.serviceWorker.register('/sw.js').then((reg) => {
+    offer(reg.waiting)
+    reg.addEventListener('updatefound', () => {
+      const next = reg.installing
+      next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(next) })
+    })
+  }).catch((err) => console.warn('service worker failed', err))
 }
 
 function keyBytes(base64url: string) {

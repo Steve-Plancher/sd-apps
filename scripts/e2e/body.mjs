@@ -208,7 +208,13 @@ await step('look and motion', async () => {
   await shot(p, 'home-dark')
   await p.evaluate(() => {
     window.ran = []
-    addEventListener('animationstart', (e) => window.ran.push(e.animationName))
+    // Motion has no named CSS animations, so watch the page itself rise into place.
+    const look = () => {
+      const page = document.querySelector('main > div')
+      if (page && Number(getComputedStyle(page).opacity) < 0.99) window.ran.push('page-in')
+      requestAnimationFrame(look)
+    }
+    look()
   })
   await tab(p, 'Body')
   await heading(p, 'Body').waitFor()

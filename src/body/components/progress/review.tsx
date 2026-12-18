@@ -34,14 +34,14 @@ function ReviewCard({ weekStart, workouts, profile, now, reviews }: {
 
   if (!ask && !count && !suggestions.length && !review?.reasonDone) return null
 
-  function save(change: (current: Review, liveWorkouts: Rec<'workout'>[], liveProfile: Profile, now: Date) => Review | null, message: string) {
+  async function save(change: (current: Review, liveWorkouts: Rec<'workout'>[], liveProfile: Profile, now: Date) => Review | null, message: string) {
     const currentTime = new Date()
-    const liveProfile = store.latest('profile')[0]
+    const liveProfile = (await store.latest('profile'))[0]
     if (!liveProfile || reviewReady(currentTime).weekStart !== weekStart) return
-    const liveReviews = store.latest('review')
-    const liveWorkouts = store.latest('workout')
+    const liveReviews = await store.latest('review')
+    const liveWorkouts = await store.latest('workout')
     const next = reviewSuggestions(liveWorkouts, liveReviews, weekStart, liveProfile.weightUnit)
-    const saved = store.update('review', weekStart, (review) => {
+    const saved = await store.update('review', weekStart, (review) => {
       const suggestions = [...(review?.suggestions ?? []).filter((item) => item.decision),
         ...next.filter((item) => !item.decision && !review?.suggestions.some((stored) => stored.exerciseId === item.exerciseId && stored.decision))]
       return change({ weekStart, reason: null, note: '', reasonDone: false, ...review, suggestions }, liveWorkouts, liveProfile, currentTime)
