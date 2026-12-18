@@ -21,20 +21,29 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
   '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4', '.webmanifest': 'application/manifest+json' }
 const SQUEEZE = new Set(['.html', '.js', '.css', '.svg', '.ttf', '.webmanifest'])
 
+// PERSON=trinity signs in as a partner instead, with the first person's workouts shared with them.
+const trinity = process.env.PERSON === 'trinity' ? await import('./sample-trinity.mjs') : null
+const ALEX = '00000000-0000-4000-8000-000000000182'
 let seq = 0
-for (const row of sampleRecords()) bodyServer.rows.set(`${row.kind}/${row.id}`, { ...row, seq: --seq + 1000 })
-if (!process.env.SMALL_DATA) brainServer.reset(sampleBrain())
+for (const row of trinity ? trinity.trinityRecords() : sampleRecords()) bodyServer.rows.set(`${row.kind}/${row.id}`, { ...row, seq: --seq + 1000 })
+if (!process.env.SMALL_DATA) brainServer.reset(trinity ? trinity.trinityBrain() : sampleBrain())
 await startFakeServer(API)
 
 // The made-up person has an account of their own, so data from an earlier comparison can't mix in.
 // Good for a year, so a comparison can't run into a renewal.
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
-const user = { ...SESSION.user, id: '00000000-0000-4000-8000-000000000182', email: 'alex@example.com' }
+const user = { ...SESSION.user, ...(trinity ? { id: '00000000-0000-4000-8000-000000000201', email: 'trinity@example.com' } : { id: ALEX, email: 'alex@example.com' }) }
+if (trinity) {
+  bodyServer.shares = [{ owner_id: ALEX, viewer_id: user.id, owner_name: 'Steve' }, { owner_id: user.id, viewer_id: ALEX, owner_name: 'Trinity' }]
+  // Like the real server: finished workouts only, without how they felt.
+  bodyServer.shared = sampleRecords().filter((r) => r.kind === 'workout' && r.data.finishedAt)
+    .map(({ id, data: { feel: _feel, ...workout } }) => ({ id, workout })).sort((a, b) => b.workout.date.localeCompare(a.workout.date)).slice(0, 30)
+}
 const expires_at = Math.floor(Date.now() / 1000) + 31536000
 const session = { ...SESSION, user, expires_in: 31536000, expires_at,
   access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', exp: expires_at })}.c2ln` }
 const PHOTOS = fileURLToPath(new URL('./photos/', import.meta.url))
-const photos = existsSync(PHOTOS) ? readdirSync(PHOTOS).sort() : []
+const photos = !trinity && existsSync(PHOTOS) ? readdirSync(PHOTOS).sort() : []
 const signIn = `<script>
       // Added by the comparison server only: a made-up account, and its made-up photos.
       (() => { const key = 'sb-' + location.hostname.split('.')[0] + '-auth-token', id = '${user.id}'
