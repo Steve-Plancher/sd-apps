@@ -6,8 +6,8 @@ Type: New features
 
 ### SDSB and SDBT
 
-- A What’s new window after an update: what changed, in a few plain lines, and whether it’s new features or a security update.
-- See all updates, at the bottom of Settings.
+- After an update, a window like this one tells you what changed.
+- Every past update is listed at the bottom of Settings.
 
 ## v1.7.1 - 2026-12-18
 
