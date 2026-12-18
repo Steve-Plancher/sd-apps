@@ -1,6 +1,6 @@
 import { asObject, checkInput, checkMeal, checkRoutine, type AiInput } from './checks.ts'
 import { completionFor } from './prompts.ts'
-import { BodyError, readJson } from './http.ts'
+import { BodyError, MODEL_RESPONSE_BYTES, readJson, readText } from './http.ts'
 
 const allowedOrigin = Deno.env.get('ALLOWED_ORIGIN')
 const authUrl = Deno.env.get('SUPABASE_URL')?.replace(/\/+$/, '')
@@ -80,12 +80,13 @@ Deno.serve(async (req) => {
 
   let localRequestFinished = false
   try {
+    const deadline = AbortSignal.timeout(80_000)
     const response = await fetch(`${localUrl}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(80_000),
+      signal: deadline,
     })
     if (!response.ok) {
       localRequestFinished = true
@@ -94,7 +95,7 @@ Deno.serve(async (req) => {
       return json({ error: 'AI unavailable' }, busy ? 503 : 502)
     }
 
-    const raw = await response.text()
+    const raw = await readText(response, MODEL_RESPONSE_BYTES, deadline)
     localRequestFinished = true
     try {
       const content = JSON.parse(raw)?.choices?.[0]?.message?.content

@@ -62,6 +62,7 @@ export function completionFor(input: AiInput, model: string) {
     body: {
       model,
       stream: false,
+      ...(input.action === 'meal' ? { temperature: 0 } : {}),
       max_tokens: 4096,
       messages: [{ role: 'system', content: system }, { role: 'user', content }],
       response_format: {

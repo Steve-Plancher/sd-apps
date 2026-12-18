@@ -15,9 +15,15 @@ const SITES = ['neck', 'chest', 'waist', 'hips', 'arm', 'wrist', 'thigh', 'calf'
 const WINDOW = 15
 
 function local(now: Date, timeZone: string) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(now).map((p) => [p.type, p.value]))
+  const format = (zone: string) => new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+  let formatter: Intl.DateTimeFormat
+  try { formatter = format(timeZone) } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    formatter = format('UTC')
+  }
+  const parts = Object.fromEntries(formatter.formatToParts(now).map((p) => [p.type, p.value]))
   const date = `${parts.year}-${parts.month}-${parts.day}`
   return { date, day: new Date(`${date}T12:00:00Z`).getUTCDay(), minutes: Number(parts.hour) * 60 + Number(parts.minute) }
 }
