@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a change for SDSB or SDBT.
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options:
+        - SDSB
+        - SDBT
+        - Both apps
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What change would help?
