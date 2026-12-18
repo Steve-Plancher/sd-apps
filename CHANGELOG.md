@@ -2,13 +2,29 @@
 
 ## Unreleased
 
+### SDSB and SDBT
+
+- One home on GitHub for both apps: SD APPS, with guides, pictures, a licence and a security policy.
+- Automatic checks run on every change, and a release only goes out when every version number agrees.
+
+## v1.5.0 - 2026-12-18
+
 ### SDSB
 
-- Choose a light or dark home screen icon in Settings. SDSB has its own logo and icon.
+- Light, Dark and System are now SDSB's own choice. Changing it leaves SDBT alone.
+- Tapping the logo while the card is still turning is remembered instead of ignored.
 
 ### SDBT
 
-- Body has its own logo, icon and palette. Light mode uses light panels and keeps the 3D body in a dark window. Choose a light or dark home screen icon in Settings.
+- A new first-time setup: one easy question per screen, with the 3D body reacting to each answer. Weight and tape can wait.
+- A Getting started card that ticks itself, and Start over in Settings to erase everything in SDBT.
+- A full light mode, its own logo in Settings and the browser tab, and its own Home Screen icon.
+
+## v1.4.0 - 2026-12-18
+
+### SDSB and SDBT
+
+- Choose a light or dark app icon in Settings.
 
 ## v1.3.0 - 2026-12-18
 

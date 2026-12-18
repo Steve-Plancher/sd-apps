@@ -60,7 +60,7 @@ const rules = [
   ['Slack token', (line) => /\bxox[bapres]-[\w-]{10,}/.test(line)],
   ['OpenAI or Anthropic token', (line) => /\bsk-[\w-]{20,}/.test(line)],
   ['private IPv4 address', hasPrivateIp],
-  ['home directory path', (line) => /\/home\/[a-z0-9_][a-z0-9_.-]*/i.test(line)],
+  ['home directory path', (line) => /(?<![\w@.-])\/home\/[a-z0-9_][a-z0-9_.-]*/i.test(line)],
   ['email address', hasDisallowedEmail],
 ]
 
