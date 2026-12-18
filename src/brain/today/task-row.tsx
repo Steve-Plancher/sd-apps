@@ -79,7 +79,7 @@ export function TaskRow({ ref, task, still, onToggle, onRemove }: Props) {
       const dx = e.clientX - g.x
       const offset = g.from + dx
       if (offset >= 88) return toggle()
-      if (offset <= -144) return remove()
+      // However far it's pulled, left only uncovers the button: deleting can't be undone.
       if (dx <= -48) return settle(-DELETE_REVEAL)
       if (dx >= 48) return settle(0)
     }

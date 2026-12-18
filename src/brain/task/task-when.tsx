@@ -21,7 +21,7 @@ export function TaskWhen({ task, updateTask }: Props) {
       <h3 className="sr-only">Due date</h3>
       <div className="mt-1 flex min-h-11 items-center gap-2.5">
         <CalendarDays size={20} className={cn('shrink-0', due?.overdue ? 'text-critical' : 'text-accent')} aria-hidden="true" />
-        <p className={cn('min-w-0 flex-1 text-[25px] leading-tight font-semibold tracking-tight', due?.overdue ? 'text-critical' : 'text-ink')}>
+        <p className={cn('min-w-0 flex-1 text-[20px] leading-tight font-semibold tracking-tight', due?.overdue ? 'text-critical' : 'text-ink')}>
           {due ? due.label : 'No due date'}
         </p>
         {task.due_date && (

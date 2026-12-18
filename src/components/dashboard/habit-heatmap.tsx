@@ -76,18 +76,18 @@ export function HabitHeatmap({ countsByDay, total, day = today(), weeks = 26, se
 
   return (
     <div ref={map} className="relative min-w-0">
-      <div ref={scroller} onScroll={() => setHover(null)} className="-mx-1 overflow-x-auto scroll-pl-8 px-1 pb-1">
+      <div ref={scroller} onScroll={() => setHover(null)} className="-mx-1 overflow-x-auto px-1 pb-1">
         <div
-          className="grid gap-[3px] [--cell-min:13px] pointer-coarse:[--cell-min:44px]"
+          className="grid gap-[3px]"
           style={{
-            gridTemplateColumns: `auto repeat(${columns.length}, minmax(var(--cell-min), 1fr))`,
+            gridTemplateColumns: `auto repeat(${columns.length}, minmax(13px, 1fr))`,
             gridTemplateRows: '16px repeat(7, auto)',
             gridAutoFlow: 'column',
           }}
         >
-          <span className="sticky left-0 z-10 bg-surface-2" aria-hidden="true" />
+          <span className="w-6" aria-hidden="true" />
           {WEEKDAYS.map((d, i) => (
-            <span key={i} className="sticky left-0 z-10 flex items-center bg-surface-2 pr-1 text-[10px] text-ink-muted" aria-hidden="true">
+            <span key={i} className="flex items-center pr-1 text-[10px] text-ink-muted" aria-hidden="true">
               {d}
             </span>
           ))}
@@ -117,7 +117,7 @@ export function HabitHeatmap({ countsByDay, total, day = today(), weeks = 26, se
                   onPointerLeave={() => setHover(null)}
                   className="grid aspect-square w-full place-items-center rounded-[6px] focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent"
                 >
-                  <span className={cn('size-full rounded-[6px] ring-1 pointer-coarse:size-7', active ? 'ring-2 ring-accent' : 'ring-border')}
+                  <span className={cn('size-full rounded-[6px] ring-1', active ? 'ring-2 ring-accent' : 'ring-border')}
                     style={{ background: rampStep(count, total) }} />
                 </button>
               )
