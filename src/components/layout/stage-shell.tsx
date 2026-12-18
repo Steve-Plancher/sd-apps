@@ -99,10 +99,11 @@ export function SectionLabel({ children, action }: { children: ReactNode; action
   )
 }
 
-/** On a phone the panels slide up over the stage, so it steps back as they do. Put it last in a stage. */
-export function StageDim() {
+/** On a phone the panels slide up over the stage, so it steps back as they do. Put it last in a stage.
+ *  `solid` is for a dark window on a light page: dark words must never cross it. */
+export function StageDim({ solid = false }: { solid?: boolean }) {
   const { scrollY } = useScroll()
-  const scrolled = useTransform(scrollY, [40, 420], [0, 0.72])
+  const scrolled = useTransform(scrollY, solid ? [10, 170] : [40, 420], [0, solid ? 1 : 0.72])
   const rest = useMotionValue(0)
   const still = useReducedMotion()
   const behind = useCurrentRoom() === 'behind'

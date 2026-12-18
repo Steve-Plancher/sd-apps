@@ -1,0 +1,25 @@
+{
+  "name": "SDBT — Steve Digital Body Tracker",
+  "short_name": "SDBT",
+  "description": "Workouts, meals, sleep and measurements.",
+  "id": "/sdbt",
+  "start_url": "/#/body/home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f6f9",
+  "theme_color": "#f5f6f9",
+  "icons": [
+    {
+      "src": "/brand/sdbt-light-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/sdbt-light-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

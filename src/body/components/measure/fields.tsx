@@ -13,7 +13,7 @@ export const secondary = `inline-flex min-h-11 items-center justify-center gap-1
 
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} className={`${secondary} -ml-3 mb-2`}>
+    <a href={href} className={`${secondary} glass mb-2 ml-1 rounded-full pr-4`}>
       <ChevronLeft size={19} aria-hidden="true" />
       {children}
     </a>

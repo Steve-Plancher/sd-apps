@@ -65,7 +65,7 @@ sync are live; the AI and reminders are **written but not installed** (`supabase
   and triceps are CC BY-SA, so the Credits page must keep its credit and download links.
 - Muscle pictures (`public/body/muscles`) are renders of that body: rerun `scripts/body3d/icons.mjs` if its look changes.
 - **Look and motion: use the `sdbt-look` skill before touching any Body screen.** One 3D body (`src/body/stage.tsx`) stands behind
-  every screen; `shell.tsx` is Body's own frame. Body is dark unless Settings says to follow Appearance (`look.ts`). All movement stops with reduced motion.
+  every screen; `shell.tsx` is Body's own frame. Each app keeps its own look and icon (`hooks/use-theme.ts`, `lib/app-icon.ts`, and the script in `index.html` that does the same before first paint). In light, the 3D body stands in a dark window (`WINDOW` in `stage.tsx`). All movement stops with reduced motion.
 - Progress photos live in their own Dexie table, on the device only: never synced, never in the backup, not offered under 18.
 - Body fat is an estimate, shown as a range and never for under-18s. Say "size change", never "muscle gained".
 - Body's palette is the `[data-workspace='body']` block in `src/index.css`; `--holo-*` is the 3D body.

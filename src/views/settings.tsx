@@ -21,7 +21,7 @@ export function SettingsView({ settings, mode, onMode, email, onSignOut }: Props
       <PageTitle title="Settings" />
 
       <SectionLabel>Appearance</SectionLabel>
-      <AppearancePicker mode={mode} onMode={onMode} />
+      <AppearancePicker app="brain" mode={mode} onMode={onMode} />
 
       <SectionLabel>Notifications</SectionLabel>
       <NotificationsCard />

@@ -14,7 +14,7 @@ export const sparse = 'Not enough data yet'
 
 export function BackLink({ workouts = false }: { workouts?: boolean }) {
   return <a href={workouts ? bodyHrefTo('progress', 'workouts') : bodyHref.progress}
-    className={`-ml-1 mb-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[15px] font-semibold text-accent print:hidden ${focus}`}>
+    className={`glass mb-2 ml-1 inline-flex min-h-11 items-center gap-1 rounded-full pr-4 pl-2.5 text-[15px] font-semibold text-accent print:hidden ${focus}`}>
     <ChevronLeft size={19} aria-hidden="true" /> {workouts ? 'Workout history' : 'Progress'}
   </a>
 }
