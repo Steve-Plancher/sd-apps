@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### SDSB and SDBT
+
+- Newer versions of two tools used while building the apps, which clears three security warnings.
+
 ## v1.7.0 - 2026-12-18
 
 ### SDSB and SDBT
