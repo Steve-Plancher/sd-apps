@@ -14,7 +14,7 @@ export const SESSION = {
 const bodyRows = new Map()
 let seq = 0
 /** `down` refuses Body's requests. `dead` never answers anything, like Wi-Fi with no internet. */
-export const bodyServer = { rows: bodyRows, down: false, dead: false }
+export const bodyServer = { rows: bodyRows, down: false, dead: false, shares: [], shared: [] }
 async function bodyApi(req, url, res) {
   if (bodyServer.down) return res.writeHead(503).end()
   if (!/^Bearer .+/.test(req.headers.authorization ?? '')) return res.writeHead(401).end()
@@ -33,6 +33,9 @@ async function bodyApi(req, url, res) {
     const after = Number(url.searchParams.get('seq')?.replace('gt.', '') ?? 0)
     return res.end(JSON.stringify([...bodyRows.values()].filter((r) => r.seq > after).sort((a, b) => a.seq - b.seq)))
   }
+  if (url.pathname.endsWith('/shares')) return res.end(JSON.stringify(bodyServer.shares))
+  if (url.pathname.endsWith('/rpc/shared_workouts')) return res.end(JSON.stringify(bodyServer.shared))
+  if (url.pathname.endsWith('/rpc/stop_sharing')) bodyServer.shares = []
   res.end('[]')
 }
 
