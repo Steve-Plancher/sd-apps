@@ -316,3 +316,69 @@ body {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Body's motion: short, small and only on change. Brain keeps its own feel.
+--------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    animation: page-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  /* The flip is the entrance when coming from Brain. */
+  :root[data-flip] .page-in {
+    animation: none;
+  }
+
+  /* Everything tappable gives a little under the finger. */
+  [data-workspace='body'] :is(main, nav, dialog) :is(button, a[class]):not(:disabled) {
+    transition:
+      scale 140ms ease-out,
+      background-color 140ms,
+      border-color 140ms,
+      color 140ms;
+  }
+
+  [data-workspace='body'] :is(main, nav, dialog) :is(button, a[class]):not(:disabled):active {
+    scale: 0.97;
+  }
+
+  /* The open tab's icon lifts once. */
+  [data-workspace='body'] nav a[aria-current='page'] svg {
+    animation: tab-pop 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  [data-workspace='body'] dialog[open] {
+    animation: sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  [data-workspace='body'] dialog[open]::backdrop {
+    animation: fade-in 200ms ease-out;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: var(--from, 0) 6px;
+  }
+}
+
+@keyframes tab-pop {
+  from {
+    scale: 0.82;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

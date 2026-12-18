@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { ChartColumn, Dumbbell, PersonStanding, Ruler, Utensils } from 'lucide-react'
 import { ErrorBoundary } from '@/body/components/error-boundary'
 import { getToken } from '@/body/cloud'
@@ -53,6 +53,13 @@ function Shell({ userId, email, mode, onMode }: Props) {
   useEffect(() => (bodyApiUrl ? startSync(store, bodyApiUrl, getToken, setSync) : undefined), [store])
   // On a new device the profile may be on its way, so don't ask for setup again yet.
   const arriving = !profile && sync === 'syncing' && store.cursor === 0
+  // Slide in from the side the tab is on; pages within a tab just rise.
+  const [seen, setSeen] = useState({ tab, slide: 0 })
+  if (seen.tab !== tab) {
+    const at = (t: string) => TABS.findIndex((x) => x.tab === t)
+    setSeen({ tab, slide: at(tab) < 0 || at(seen.tab) < 0 ? 0 : at(tab) > at(seen.tab) ? 18 : -18 })
+  }
+  const slide = seen.tab === tab ? seen.slide : 0
   const View = tab === 'settings' ? null : VIEWS[tab]
 
   return (
@@ -73,7 +80,7 @@ function Shell({ userId, email, mode, onMode }: Props) {
         <BodySettingsView id={id} userId={userId} email={email} mode={mode} onMode={onMode} sync={sync} />
       ) : profile ? (
         <ErrorBoundary key={`${tab}/${id ?? ''}`}>
-          <View id={id} />
+          <div className="page-in" style={{ '--from': `${slide}px` } as CSSProperties}><View id={id} /></div>
         </ErrorBoundary>
       ) : arriving ? (
         <p role="status" className="py-20 text-center text-[16px] text-ink-secondary">Getting your data…</p>

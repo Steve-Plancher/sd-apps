@@ -110,7 +110,7 @@ export function HomeView(_props: { id?: string }) {
           <div id="layer-menu" role="group" aria-label="Layers" onKeyDown={(e) => {
             if (e.key === 'Escape') { setMenu(false); layerButton.current?.focus() }
           }}
-            className="absolute top-16 right-3 w-64 rounded-2xl border border-border bg-surface-1 p-1.5 shadow-lg">
+            className="page-in absolute top-16 right-3 w-64 rounded-2xl border border-border bg-surface-1 p-1.5 shadow-lg">
             {(Object.keys(LAYERS) as Layer[]).map((layer) => {
               const on = layers.includes(layer)
               const missing = (layer === 'fat' || layer === 'lean') && !estimate ? 'Needs weight and tape'
@@ -177,10 +177,13 @@ export function HomeView(_props: { id?: string }) {
         {(Object.keys(MUSCLES) as Muscle[]).map((m) => (
           <li key={m}>
             <button type="button" onClick={() => setMuscle(m)}
-              className="flex h-12 w-full items-center gap-2 rounded-xl border border-border bg-surface-1 px-3 text-left text-[15px] text-ink">
-              <span className="flex-1">{MUSCLES[m]}</span>
-              {state.highlight[m] === 1 && <span className="text-[12px] font-semibold text-accent">Today</span>}
-              <ChevronRight size={16} className="text-ink-muted" aria-hidden="true" />
+              className="flex h-[68px] w-full items-center gap-3 rounded-2xl border border-border bg-surface-1 p-1.5 pr-2 text-left text-[15px] text-ink">
+              <img src={`/body/muscles/${model}/${m}.webp`} alt="" width={54} height={54} loading="lazy"
+                className="size-[54px] shrink-0 rounded-xl bg-holo-back" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{MUSCLES[m]}</span>
+                {state.highlight[m] === 1 && <span className="block text-[12px] font-semibold text-accent">Today</span>}
+              </span>
             </button>
           </li>
         ))}

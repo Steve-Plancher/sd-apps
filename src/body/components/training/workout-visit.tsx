@@ -138,7 +138,7 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today,
         )} />
       </div>
       <div className="space-y-3">
-        <section className={`${card} p-4 sm:p-6`}>
+        <section key={step} className={`${card} page-in p-4 sm:p-6`}>
           <p className="text-[14px] font-semibold text-ink-muted">
             {workout.kind === 'short' ? 'Short visit' : 'Full visit'}
             {!stale && step !== 'finish' && ` · Step ${steps.indexOf(step) + 1} of ${steps.length - 1}`}
