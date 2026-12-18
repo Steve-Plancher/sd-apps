@@ -1,13 +1,13 @@
 import { BadgeCheck, Sparkles, UserRound } from 'lucide-react'
 import { Reminders, Sharing } from '@/body/components/settings/connected'
-import { card, LinkRow } from '@/body/components/settings/ui'
+import { card, LinkRow, note } from '@/body/components/settings/ui'
 import { YourData } from '@/body/components/settings/your-data'
 import { bodyHrefTo } from '@/body/router'
 import { useProfile } from '@/body/store'
 import type { SyncState } from '@/body/sync'
 import { CreditsView } from '@/body/views/credits'
 import { PlanView } from '@/body/views/plan'
-import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
+import { PageTitle, SectionLabel } from '@/body/shell'
 import { AccountCard, AppearancePicker, VersionFooter } from '@/components/settings/shared'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { supabase } from '@/lib/supabase'
@@ -42,6 +42,7 @@ export function BodySettingsView({ id, userId, email, mode, onMode, sync }: Prop
 
       <SectionLabel>Appearance</SectionLabel>
       <AppearancePicker mode={mode} onMode={onMode} />
+      <p className={note}>Body is always dark, so the 3D body stands out. This sets how Brain looks.</p>
 
       <SectionLabel>Account</SectionLabel>
       <AccountCard email={email} onSignOut={() => void supabase.auth.signOut()} />

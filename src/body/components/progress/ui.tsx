@@ -2,11 +2,12 @@ import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { bodyHref, bodyHrefTo } from '@/body/router'
 import { formatDay, type DateRange } from '@/body/lib/progress'
+import { Spark } from './spark'
 import type { DayKey } from '@/lib/dates'
 
-export const panel = 'rounded-2xl border border-border bg-surface-1'
+export const panel = 'glass rounded-[26px]'
 export const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
-export const input = `min-h-11 w-full min-w-0 rounded-xl border border-border-strong bg-surface-1 px-3 text-base text-ink ${focus}`
+export const input = `min-h-11 w-full min-w-0 rounded-xl border border-border-strong bg-surface-2 px-3 text-base text-ink ${focus}`
 export const button = `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border-strong px-3 text-[15px] font-semibold text-ink disabled:opacity-50 ${focus}`
 export const primary = `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-3 text-[15px] font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50 ${focus}`
 export const sparse = 'Not enough data yet'
@@ -18,13 +19,14 @@ export function BackLink({ workouts = false }: { workouts?: boolean }) {
   </a>
 }
 
-export function ProgressLink({ area, title, detail, icon: Icon }: { area: string; title: string; detail?: string; icon: LucideIcon }) {
-  return <a href={bodyHrefTo('progress', area)} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-accent"><Icon size={20} aria-hidden="true" /></span>
+export function ProgressLink({ area, title, detail, icon: Icon, values }: { area: string; title: string; detail?: string; icon: LucideIcon; values?: number[] }) {
+  return <a href={bodyHrefTo('progress', area)} className={`flex min-h-[72px] items-center gap-3 rounded-[20px] px-2.5 py-2 hover:bg-surface-2 ${focus}`}>
+    <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-holo-back/60 text-accent"><Icon size={21} aria-hidden="true" /></span>
     <span className="min-w-0 flex-1">
-      <span className="block text-[16px] font-bold text-ink">{title}</span>
+      <span className="block text-[17px] font-semibold tracking-tight text-ink">{title}</span>
       {detail && <span className="mt-0.5 block text-[14px] leading-snug text-ink-secondary">{detail}</span>}
     </span>
+    {values && <Spark values={values} />}
     <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-ink-muted" />
   </a>
 }

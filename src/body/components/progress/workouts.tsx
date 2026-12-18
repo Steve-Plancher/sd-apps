@@ -5,7 +5,7 @@ import { formatDay, history, parseSetNumber, sampleCount, validRange, workoutDat
 import { bodyHref, bodyHrefTo } from '@/body/router'
 import { useStore } from '@/body/store'
 import type { LoggedSet, Rec, Workout } from '@/body/types'
-import { PageTitle } from '@/components/layout/app-shell'
+import { PageTitle } from '@/body/shell'
 import type { DayKey } from '@/lib/dates'
 import { BackLink, button, input, panel, RangeFields } from './ui'
 
@@ -78,7 +78,7 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
     <BackLink workouts />
     <div className="wrap-anywhere"><PageTitle title={workout.name} /></div>
     <p className="mb-3 text-[14px] text-ink-secondary">Changes save when you leave a field.</p>
-    <div className={`${panel} grid gap-3 p-4 sm:grid-cols-3`}>
+    <div className={`${panel} grid gap-3 p-4 xl:grid-cols-3`}>
       <label className="grid min-w-0 content-start gap-1 text-[14px] font-semibold text-ink-secondary">Workout date
         <input type="date" max={today} value={draftDate ?? workout.date} className={input} onBlur={() => void saveDate()}
           onChange={(e) => { setDraftDate(e.target.value); setDateError('') }} aria-invalid={!!dateError} aria-describedby={dateError ? dateErrorId : undefined}
@@ -103,7 +103,7 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
     <div className="space-y-3">
       {workout.sets.map((set, i) => <fieldset key={set.id} className={`${panel} p-4`}>
         <legend className="max-w-full px-1 text-[15px] font-bold break-words text-ink">{EXERCISE_BY_ID[set.exerciseId]?.name ?? set.exerciseId} · Set {i + 1}</legend>
-        <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 items-start gap-3 xl:grid-cols-4">
           <NumberField kind="weight" label="Weight" value={set.weight} save={(weight) => updateSet(set.id, { weight }, 'weight', i + 1)} />
           <label className="grid gap-1 text-[14px] font-semibold text-ink-secondary">Weight unit
             <select value={set.unit} className={input} onChange={(e) => void updateSet(set.id, { unit: e.target.value as LoggedSet['unit'] }, 'weight unit', i + 1)}>

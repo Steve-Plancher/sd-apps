@@ -64,7 +64,9 @@ sync are live; the AI and reminders are **written but not installed** (`supabase
   `data/rings.json`. No floor, rings underfoot, skin grid or genitals (Steve's call). Its lats, abs, biceps
   and triceps are CC BY-SA, so the Credits page must keep its credit and download links.
 - Muscle pictures (`public/body/muscles`) are renders of that body: rerun `scripts/body3d/icons.mjs` if its look changes.
-- Motion is in `src/index.css` (`page-in`, sheets, taps) and stays subtle. All of it stops with reduced motion.
+- **Look and motion: use the `sdbt-look` skill before touching any Body screen.** One 3D body (`src/body/stage.tsx`) stands behind
+  every screen; `shell.tsx` is Body's own frame. Body is always dark. All movement stops with reduced motion.
+- Progress photos live in their own Dexie table, on the device only: never synced, never in the backup, not offered under 18.
 - Body fat is an estimate, shown as a range and never for under-18s. Say "size change", never "muscle gained".
 - Body's palette is the `[data-workspace='body']` block in `src/index.css`; `--holo-*` is the 3D body.
 

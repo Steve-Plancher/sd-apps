@@ -16,7 +16,7 @@ export default function ProgressChart({ points, secondary = false, range = false
         <YAxis width={45} domain={['auto', 'auto']} tickFormatter={tidy}
           tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} axisLine={false} />
         {range ? <Area type="linear" dataKey="band" stroke="var(--accent)" fill="var(--accent-soft)" fillOpacity={0.25} isAnimationActive={false} />
-          : <Line type="linear" dataKey="value" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3, fill: 'var(--accent)' }} isAnimationActive={false} />}
+          : <Line type="linear" dataKey="value" stroke="var(--accent)" strokeWidth={2.5} dot={points.length > 24 ? false : { r: 3, fill: 'var(--accent)' }} isAnimationActive={false} />}
         {secondary && <Line type="linear" dataKey="average" stroke="var(--text-secondary)" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
       </ComposedChart>
     </ResponsiveContainer>

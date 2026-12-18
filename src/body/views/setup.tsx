@@ -7,7 +7,7 @@ import { SITE_LABELS, dateLabel, decimal, personalError, positive, profileAnswer
 import { dayKey, nextMonthStart } from '@/body/lib/week'
 import { newId, useStore } from '@/body/store'
 import { TAPE_SITES, type Reading } from '@/body/types'
-import { PageTitle } from '@/components/layout/app-shell'
+import { PageTitle } from '@/body/shell'
 import type { DayKey } from '@/lib/dates'
 
 type Measurement = { value: string; unit: Reading['unit'] }

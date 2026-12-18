@@ -5,8 +5,9 @@
 //   - the sign-in is added to index.html here, as it is sent. Neither app contains a way
 //     around signing in, so a normal build can't have one.
 import { createServer, request } from 'node:http'
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { bodyServer, SESSION, startFakeServer } from '../e2e/fake-server.mjs'
 import { sampleRecords } from './sample-data.mjs'
@@ -21,12 +22,32 @@ let seq = 0
 for (const row of sampleRecords()) bodyServer.rows.set(`${row.kind}/${row.id}`, { ...row, seq: --seq + 1000 })
 await startFakeServer(API)
 
+// The made-up person has an account of their own, so data from an earlier comparison can't mix in.
 // Good for a year, so a comparison can't run into a renewal.
-const session = { ...SESSION, expires_in: 31536000, expires_at: Math.floor(Date.now() / 1000) + 31536000 }
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const user = { ...SESSION.user, id: '00000000-0000-4000-8000-000000000182', email: 'alex@example.com' }
+const expires_at = Math.floor(Date.now() / 1000) + 31536000
+const session = { ...SESSION, user, expires_in: 31536000, expires_at,
+  access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', exp: expires_at })}.c2ln` }
+const PHOTOS = fileURLToPath(new URL('./photos/', import.meta.url))
+const photos = existsSync(PHOTOS) ? readdirSync(PHOTOS).sort() : []
 const signIn = `<script>
-      // Added by the comparison server only: a made-up account, and nothing else.
-      (() => { const key = 'sb-' + location.hostname.split('.')[0] + '-auth-token'
-        if (!localStorage.getItem(key)) localStorage.setItem(key, ${JSON.stringify(JSON.stringify(session))}) })()
+      // Added by the comparison server only: a made-up account, and its made-up photos.
+      (() => { const key = 'sb-' + location.hostname.split('.')[0] + '-auth-token', id = '${user.id}'
+        if (!(localStorage.getItem(key) || '').includes(id)) localStorage.setItem(key, ${JSON.stringify(JSON.stringify(session))})
+        const seeded = 'made-up-photos', files = ${JSON.stringify(photos)}
+        if (!files.length || localStorage.getItem(seeded)) return
+        const wait = setInterval(async () => {
+          // Only once the app has made its own database, so this can't get in its way.
+          if (!(await indexedDB.databases()).some((d) => d.name === 'sdbt:' + id && d.version >= 20)) return
+          clearInterval(wait)
+          const rows = await Promise.all(files.map(async (f) => ({ id: f, date: new Date(Date.now() - parseInt(f.split('-')[1]) * 864e5).toLocaleDateString('en-CA'),
+            addedAt: new Date().toISOString(), image: await (await fetch('/made-up-photos/' + f)).blob() })))
+          const open = indexedDB.open('sdbt:' + id)
+          open.onsuccess = () => { const t = open.result.transaction('photos', 'readwrite')
+            for (const row of rows) t.objectStore('photos').put(row)
+            t.oncomplete = () => { open.result.close(); localStorage.setItem(seeded, '1') } }
+        }, 500) })()
     </script>
     <script type="module"`
 const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<script type="module"', signIn)
@@ -43,7 +64,7 @@ const server = createServer((req, res) => {
     return req.pipe(pass)
   }
   const path = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '')
-  const file = join(dist, path === '/' ? 'index.html' : path)
+  const file = path.startsWith('/made-up-photos/') ? join(PHOTOS, path.slice(16)) : join(dist, path === '/' ? 'index.html' : path)
   const type = extname(file)
   const headers = {
     'content-type': TYPES[type] ?? 'application/octet-stream',

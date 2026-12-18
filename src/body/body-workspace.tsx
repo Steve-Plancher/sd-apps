@@ -13,8 +13,8 @@ import { ProgressView } from '@/body/views/progress'
 import { BodySettingsView } from '@/body/views/settings'
 import { SetupView } from '@/body/views/setup'
 import { TrainingView } from '@/body/views/training'
-import { SdbtWordmark } from '@/components/brand/logo'
-import { AppShell, type ShellTab } from '@/components/layout/app-shell'
+import { BodyShell } from '@/body/shell'
+import type { ShellTab } from '@/components/layout/app-shell'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { switchWorkspace } from '@/lib/switch-workspace'
 
@@ -68,21 +68,21 @@ function Shell({ userId, email, mode, onMode }: Props) {
   const View = tab === 'settings' ? null : VIEWS[tab]
 
   return (
-    <AppShell
+    <BodyShell
       tabs={TABS}
       active={tab}
       settingsHref={bodyHref.settings}
-      logo={<SdbtWordmark size={24} />}
-      switchLabel="Switch to Brain"
       onSwitch={() => void switchWorkspace('brain')}
     >
       {saveError && (
-        <p role="alert" className="mb-4 rounded-xl border border-critical/40 bg-surface-1 px-4 py-3 text-[14px] text-ink">
+        <p role="alert" className="glass mb-4 rounded-2xl px-4 py-3 text-[14px] text-ink">
           {saveError}
         </p>
       )}
       {!View ? (
-        <BodySettingsView id={id} userId={userId} email={email} mode={mode} onMode={onMode} sync={sync} />
+        <PageIn key={id ?? ''} slide={slide}>
+          <BodySettingsView id={id} userId={userId} email={email} mode={mode} onMode={onMode} sync={sync} />
+        </PageIn>
       ) : profile ? (
         <ErrorBoundary key={`${tab}/${id ?? ''}`}>
           <PageIn slide={slide}><View id={id} /></PageIn>
@@ -90,8 +90,8 @@ function Shell({ userId, email, mode, onMode }: Props) {
       ) : arriving ? (
         <p role="status" className="py-20 text-center text-[16px] text-ink-secondary">Getting your data…</p>
       ) : (
-        <SetupView userId={userId} />
+        <PageIn><SetupView userId={userId} /></PageIn>
       )}
-    </AppShell>
+    </BodyShell>
   )
 }

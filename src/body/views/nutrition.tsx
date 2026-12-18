@@ -11,7 +11,9 @@ import { mealFoods, mealsOnDay, mealTotals, rankSavedMeals } from '@/body/lib/nu
 import { addDays, dayKey } from '@/body/lib/week'
 import { newId, useRecords, useStore } from '@/body/store'
 import type { Rec } from '@/body/types'
-import { PageTitle, SectionLabel } from '@/components/layout/app-shell'
+import { Roll } from '@/body/motion'
+import { PageTitle, SectionLabel } from '@/body/shell'
+import { useCue, type Cue } from '@/body/stage'
 import type { DayKey } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
@@ -23,6 +25,8 @@ type Dialog =
   | { kind: 'remove'; meal: Rec<'savedMeal'> }
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
+const whole = (value: number) => number.format(Math.round(value * 10) / 10)
+const CUE: Cue = { focus: 'torso', label: '3D body.' }
 const Capture = aiConfigured() ? ConnectedMealCapture : MealCapture
 
 function DailyTotals({ meals, isToday }: { meals: Rec<'meal'>[]; isToday: boolean }) {
@@ -34,16 +38,16 @@ function DailyTotals({ meals, isToday }: { meals: Rec<'meal'>[]; isToday: boolea
         ['Calories', calories, 'kcal'],
         ['Protein', protein, 'g'],
       ] as const).map(([label, total, unit]) => (
-        <div key={label} className="min-w-0 p-4">
-          <dt className="text-[14px] font-semibold text-ink-secondary">{label}</dt>
+        <div key={label} className="min-w-0 p-5">
+          <dt className="mb-2 text-[14px] font-semibold text-ink-secondary">{label}</dt>
           <dd>
             {total.incomplete && total.known && <span className="block text-[13px] text-ink-muted">At least</span>}
             {total.incomplete && !total.known ? (
               <span className="text-[18px] leading-tight font-semibold text-ink-secondary">Missing</span>
             ) : (
               <>
-                <span className="text-[26px] leading-tight font-bold wrap-anywhere text-ink tabular-nums">{number.format(total.value)}</span>
-                <span className="ml-1 text-[14px] text-ink-secondary">{unit}</span>
+                <span className="text-[42px] leading-none font-light tracking-[-0.05em] wrap-anywhere text-ink"><Roll value={total.value} format={whole} /></span>
+                <span className="ml-1 text-[13px] text-ink-secondary">{unit}</span>
               </>
             )}
             {total.estimated && <span className="block text-[13px] text-ink-muted">Includes estimates</span>}
@@ -55,6 +59,7 @@ function DailyTotals({ meals, isToday }: { meals: Rec<'meal'>[]; isToday: boolea
 }
 
 export function NutritionView({ id: _id }: { id?: string }) {
+  useCue(CUE)
   const store = useStore()
   const meals = useRecords('meal')
   const saved = useRecords('savedMeal')
@@ -90,7 +95,7 @@ export function NutritionView({ id: _id }: { id?: string }) {
 
   return (
     <>
-      <PageTitle title="Nutrition" />
+      <PageTitle title="Nutrition" window="window" />
       <section className={cardClass} aria-label="Daily nutrition">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
           <h2 className="text-[16px] font-bold text-ink">{day === today ? 'Today' : 'Past day'}</h2>
@@ -115,7 +120,7 @@ export function NutritionView({ id: _id }: { id?: string }) {
       </section>
       <p role="status" className="mt-2 text-[14px] text-ink-muted empty:mt-0">{notice}</p>
 
-      <div className="sm:grid sm:grid-cols-2 sm:gap-x-4">
+      <div>
         <div className="min-w-0">
           <SectionLabel>Add a meal</SectionLabel>
           <Capture

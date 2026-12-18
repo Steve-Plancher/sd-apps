@@ -154,6 +154,16 @@ export function stepName(step: string) {
   return exerciseName(step)
 }
 
+/** Heavier than every finished set of this exercise before it. The first time isn't a record of anything. */
+export function isNewBest(set: Pick<LoggedSet, 'exerciseId' | 'weight' | 'unit' | 'reps'>, workouts: readonly Rec<'workout'>[]): boolean {
+  // Assisted pull-ups record the help given, so more weight isn't better.
+  if (!set.weight || !set.reps || set.exerciseId === 'assisted-pull-up') return false
+  const before = workouts.filter((w) => w.finishedAt).flatMap((w) => w.sets)
+    .filter((s) => s.exerciseId === set.exerciseId && s.weight !== null && s.reps > 0)
+    .map((s) => convertWeight(s.weight!, s.unit, set.unit))
+  return before.length > 0 && set.weight > Math.max(...before) + 0.05
+}
+
 export type SetValues = Pick<LoggedSet, 'weight' | 'unit' | 'reps' | 'repsLeft'>
 
 export function initialSet(item: RoutineItem, previous: LoggedSet | undefined, defaults: ReturnType<typeof prefill>, unit: WeightUnit): SetValues {

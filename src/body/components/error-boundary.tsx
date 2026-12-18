@@ -11,7 +11,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div role="alert" className="rounded-2xl border border-border bg-surface-1 p-5">
+      <div role="alert" className="glass rounded-[26px] p-5">
         <p className="text-[18px] font-bold text-ink">This screen hit a problem</p>
         <p className="mt-1 text-[15px] text-ink-secondary">What you’ve logged is still saved. The other tabs keep working.</p>
         <button type="button" onClick={() => this.setState({ failed: false })}
