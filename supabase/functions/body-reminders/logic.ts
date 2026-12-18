@@ -21,10 +21,25 @@ function local(now: Date, timeZone: string) {
   const date = `${parts.year}-${parts.month}-${parts.day}`
   return { date, day: new Date(`${date}T12:00:00Z`).getUTCDay(), minutes: Number(parts.hour) * 60 + Number(parts.minute) }
 }
-function mondayOf(date: string) {
+function shiftDay(date: string, days: number) {
   const d = new Date(`${date}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
-  return d.toISOString().slice(0, 10)
+  d.setUTCDate(d.getUTCDate() + days)
+  return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()].map((part) => String(part).padStart(2, '0')).join('-')
+}
+
+function mondayOf(date: string, day: number) {
+  return shiftDay(date, -((day + 6) % 7))
+}
+
+function setupMonth(completedAt: string, zone: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(completedAt ?? '')) return completedAt.slice(0, 7)
+  const date = new Date(completedAt)
+  return Number.isFinite(date.getTime()) ? local(date, zone).date.slice(0, 7) : null
+}
+
+export function reminderReadSince(now: Date, zone: string) {
+  const { date, day } = local(now, zone)
+  return [mondayOf(date, day), `${date.slice(0, 7)}-01`].sort()[0]
 }
 
 export function dueReminders(p: Person, now: Date): Reminder[] {
@@ -33,26 +48,37 @@ export function dueReminders(p: Person, now: Date): Reminder[] {
   const at = (time: number) => minutes >= time && minutes < time + WINDOW
   const out: Reminder[] = []
 
-  const monday = mondayOf(date)
-  const visits = p.workouts.filter((w) => w.finishedAt && w.date >= monday && w.date <= date)
-  const gymDay = p.profile.likelyDays.includes(day) && visits.length < p.profile.weeklyTarget && !visits.some((w) => w.date === date)
-  const [h, m] = p.profile.likelyTime.split(':').map(Number)
+  const monday = mondayOf(date, day)
+  const { likelyDays, likelyTime, weeklyTarget, completedAt } = p.profile
+  const gymDay = (plannedDate: string, weekday: number, start: string) => {
+    if (!Array.isArray(likelyDays) || !likelyDays.includes(weekday)) return false
+    const visits = p.workouts.filter((w) => w.finishedAt && w.date >= start && w.date <= date)
+    return visits.length < weeklyTarget && !visits.some((w) => w.date === plannedDate)
+  }
+  const [h, m] = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(likelyTime ?? '') ? likelyTime.split(':').map(Number) : [NaN, NaN]
   const gymTime = h * 60 + m
   const morning = Math.min(8 * 60, gymTime - 120)
-  if (gymDay && p.settings.morning && morning >= 5 * 60 && at(morning)) {
+  if (p.settings.morning && morning >= 5 * 60 && at(morning) && gymDay(date, day, monday)) {
     out.push({ key: `morning:${date}`, title: 'Gym day', body: 'Your workout is ready. The short version counts too.', url: '/#/body/training' })
   }
-  if (gymDay && p.settings.before && at(Math.max(0, gymTime - 60))) {
-    out.push({ key: `before:${date}`, title: 'Gym in an hour', body: 'Same workout as last time. Nothing to decide.', url: '/#/body/training' })
+  if (p.settings.before && Number.isFinite(gymTime)) {
+    const minute = gymTime - 60
+    // For appointments just after midnight the reminder can straddle two dates.
+    const plannedTomorrow = minute < 0 && minutes >= 1440 + minute
+    const targetDate = plannedTomorrow ? shiftDay(date, 1) : date
+    const targetDay = (day + Number(plannedTomorrow)) % 7
+    if (at(plannedTomorrow ? 1440 + minute : minute) && gymDay(targetDate, targetDay, mondayOf(targetDate, targetDay))) {
+      out.push({ key: `before:${targetDate}`, title: 'Gym in an hour', body: 'Your workout is ready.', url: '/#/body/training' })
+    }
   }
   if (p.settings.review && day === 0 && at(18 * 60)) {
     out.push({ key: `review:${monday}`, title: 'Your week is ready to look at', body: 'It takes about a minute.', url: '/#/body/progress' })
   }
   // At 7:30, before breakfast and clear of the gym reminder. On the 1st, then every three days until every site has a reading this month.
   const month = date.slice(0, 7)
-  const measured = new Set(p.readings.filter((r) => r.date.startsWith(month)).map((r) => r.site))
-  const setupMonth = local(new Date(p.profile.completedAt), p.settings.timezone).date.slice(0, 7)
-  if (p.settings.tape && month > setupMonth && (Number(date.slice(8)) - 1) % 3 === 0 && at(7 * 60 + 30) && SITES.some((s) => !measured.has(s))) {
+  const measured = new Set(p.readings.filter((r) => r.date?.startsWith(month) && r.date <= date).map((r) => r.site))
+  const started = setupMonth(completedAt, p.settings.timezone)
+  if (p.settings.tape && started && month > started && (Number(date.slice(8)) - 1) % 3 === 0 && at(7 * 60 + 30) && SITES.some((s) => !measured.has(s))) {
     out.push({ key: `tape:${date}`, title: 'Tape measurements are due', body: 'Do it before you eat for the most accurate numbers.', url: '/#/body/body' })
   }
   return out

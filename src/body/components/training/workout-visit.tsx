@@ -6,7 +6,7 @@ import { dayKey } from '@/body/lib/week'
 import { newId, useStore } from '@/body/store'
 import type { LoggedSet, Rec, Routine, WeightUnit, Workout } from '@/body/types'
 import { PageTitle } from '@/components/layout/app-shell'
-import { prettyDay } from '@/lib/dates'
+import { prettyDay, type DayKey } from '@/lib/dates'
 import { ExerciseStep } from './exercise-step'
 import { SetForm } from './set-form'
 import { LoggedSets, StepPicker } from './visit-details'
@@ -15,9 +15,9 @@ import { card, primary, quiet } from './styles'
 
 const FEELS = [['good', 'Good'], ['ok', 'OK'], ['rough', 'Rough']] as const
 
-export function WorkoutVisit({ workout, routine, workouts, reviews, unit, now, onFinish }: {
+export function WorkoutVisit({ workout, routine, workouts, reviews, unit, today, onFinish }: {
   workout: Rec<'workout'>; routine: Routine; workouts: Rec<'workout'>[]; reviews: Rec<'review'>[]; unit: WeightUnit
-  now: Date; onFinish: (kind: Workout['kind']) => void
+  today: DayKey; onFinish: (kind: Workout['kind']) => void
 }) {
   const store = useStore()
   const [progress, setProgress] = useState<VisitProgress>(() => readVisitProgress(workout.id) ?? {
@@ -28,13 +28,13 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, now, o
   const [status, setStatus] = useState('')
   const [stepSaveFailed, setStepSaveFailed] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
-  const stale = workout.date < dayKey(now)
+  const stale = workout.date < today
   const steps = visitSteps(workout)
   const step = stale ? 'finish' : steps.includes(progress.step) ? progress.step : nextStep(workout, progress.skipped)
   const firstItem = workout.items.find((item) => item.exerciseId === step)
   const item = firstItem && { ...firstItem, sets: workout.items.filter((row) => row.exerciseId === step).reduce((n, row) => n + row.sets, 0) }
   const sets = workout.sets.filter((set) => set.exerciseId === step)
-  const secondSet = !stale && offersSecondSet(workouts, now)
+  const secondSet = !stale && offersSecondSet(workouts, today)
   const latest = workout.sets.at(-1)
   const latestItems = latest ? workout.items.filter((row) => row.exerciseId === latest.exerciseId) : []
   const offerLatestSecondSet = secondSet && latest && latest.exerciseId !== step && latestItems.length === 1
@@ -42,16 +42,20 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, now, o
   const canFinish = workout.warmupDone || workout.sets.length > 0
   const editSet = workout.sets.find((set) => set.id === setDialog?.setId)
   const extraItem = setDialog && !setDialog.setId ? workout.items.find((row) => row.exerciseId === setDialog.exerciseId) : undefined
-  const values = editSet ?? (extraItem && initialSet(extraItem, workout.sets.findLast((set) => set.exerciseId === extraItem.exerciseId),
-    prefill(extraItem.exerciseId, workouts, reviews, unit), unit))
+  const previous = extraItem && [...workout.sets].reverse().find((set) => set.exerciseId === extraItem.exerciseId)
+  const values = editSet ?? (extraItem &&
+    initialSet(extraItem, previous, prefill(extraItem.exerciseId, workouts, reviews, unit), unit))
 
   useEffect(() => { heading.current?.focus() }, [step, workout.kind])
 
-  function write(change: Partial<Workout>): boolean {
-    const current = store.all('workout').find((visit) => visit.id === workout.id && !visit.finishedAt)
-    if (!current) return false
-    store.put('workout', current.id, { ...current, ...change })
-    return !store.error
+  function write(change: (current: Workout) => Workout | null): Workout | null {
+    let updated: Workout | null = null
+    const saved = store.update('workout', workout.id, (current) => {
+      if (!current || current.finishedAt) return null
+      updated = change(current)
+      return updated
+    })
+    return saved ? updated : null
   }
 
   function go(to: string, skipped = progress.skipped) {
@@ -61,7 +65,7 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, now, o
     if (step === to) heading.current?.focus()
   }
 
-  function advance(updated = workout) {
+  function advance(updated: Workout = workout) {
     const skipped = progress.skipped.filter((id) => id !== step)
     go(nextStep(updated, skipped, step), skipped)
   }
@@ -72,44 +76,52 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, now, o
   }
 
   function log(exerciseId: string, values: SetValues, moveOn: boolean) {
-    const current = store.all('workout').find((visit) => visit.id === workout.id)
-    if (!current || current.finishedAt) return
-    const allSets = [...current.sets, { ...values, id: newId(), exerciseId, at: new Date().toISOString() }]
-    if (!write({ sets: allSets })) return
-    const total = allSets.filter((set) => set.exerciseId === exerciseId).length
+    const updated = write((current) => {
+      if (current.date < dayKey() || !current.items.some((row) => row.exerciseId === exerciseId)) return null
+      const count = current.sets.filter((set) => set.exerciseId === exerciseId).length
+      if (moveOn && (count !== sets.length || current.kind !== workout.kind)) return null
+      return { ...current, sets: [...current.sets, { ...values, id: newId(), exerciseId, at: new Date().toISOString() }] }
+    })
+    if (!updated) return
+    const total = updated.sets.filter((set) => set.exerciseId === exerciseId).length
     setStatus(`Set ${total} logged for ${exerciseName(exerciseId)}.`)
-    const planned = current.items.filter((row) => row.exerciseId === exerciseId).reduce((n, row) => n + row.sets, 0)
-    if (moveOn && total >= planned) advance({ ...current, sets: allSets })
+    const planned = updated.items.filter((row) => row.exerciseId === exerciseId).reduce((n, row) => n + row.sets, 0)
+    if (moveOn && total >= planned) advance(updated)
     if (!moveOn) setSetDialog(null)
   }
 
   function changeSet(set: LoggedSet, values?: SetValues) {
-    const current = store.all('workout').find((visit) => visit.id === workout.id)
-    if (!current || !current.sets.some((row) => row.id === set.id)) return
-    const allSets = values ? current.sets.map((row) => row.id === set.id ? { ...row, ...values } : row)
-      : current.sets.filter((row) => row.id !== set.id)
-    if (!write({ sets: allSets })) return
+    const updated = write((current) => {
+      if (!current.sets.some((row) => row.id === set.id)) return null
+      const sets = values ? current.sets.map((row) => row.id === set.id ? { ...row, ...values } : row)
+        : current.sets.filter((row) => row.id !== set.id)
+      return { ...current, sets }
+    })
+    if (!updated) return
     setStatus(`${exerciseName(set.exerciseId)} set ${values ? 'updated' : 'undone'}.`)
     setSetDialog(null)
     if (!stale && !values && steps.includes(set.exerciseId)) go(set.exerciseId)
   }
 
   function switchPlan() {
-    const updated = workout.kind === 'full' ? toShort(workout, progress.routine) : toFull(workout, progress.routine)
-    if (write({ kind: updated.kind, items: updated.items, warmupMinutes: updated.warmupMinutes })) {
-      go(nextStep(updated, progress.skipped))
-    }
+    const updated = write((current) => {
+      if (current.kind !== workout.kind || current.date < dayKey()) return null
+      return current.kind === 'full' ? toShort(current, progress.routine) : toFull(current, progress.routine)
+    })
+    if (updated) go(nextStep(updated, progress.skipped))
   }
 
   function finish() {
-    if (!canFinish || !write({ finishedAt: new Date().toISOString() })) return
+    const updated = write((current) => current.warmupDone || current.sets.length
+      ? { ...current, finishedAt: new Date().toISOString() } : null)
+    if (!updated) return
     clearVisitProgress(workout.id)
-    onFinish(workout.kind)
+    onFinish(updated.kind)
   }
 
   function discardVisit() {
-    store.remove('workout', workout.id)
-    if (!store.error) clearVisitProgress(workout.id)
+    if (!store.remove('workout', workout.id, (current) => !current.finishedAt)) return
+    clearVisitProgress(workout.id)
     setDiscard(false)
   }
 
@@ -138,7 +150,9 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, now, o
             <>
               <p className="mt-2 text-[16px] text-ink-secondary">Walk or bike at an easy pace for {workout.warmupMinutes} {workout.warmupMinutes === 1 ? 'minute' : 'minutes'}.</p>
               <button type="button" className={`${primary} mt-5`} onClick={() => {
-                if (workout.warmupDone || write({ warmupDone: true })) advance({ ...workout, warmupDone: true })
+                const updated = workout.warmupDone ? workout : write((current) =>
+                  current.date < dayKey() ? null : { ...current, warmupDone: true })
+                if (updated) advance(updated)
               }}>{workout.warmupDone ? 'Next step' : 'Done'}</button>
               {!workout.warmupDone && <button type="button" className={quiet} onClick={skip}>Skip warm-up</button>}
             </>
@@ -162,7 +176,7 @@ export function WorkoutVisit({ workout, routine, workouts, reviews, unit, now, o
                     {FEELS.map(([feel, label]) => (
                       <button key={feel} type="button" aria-pressed={feel === workout.feel}
                         className={`${quiet} border ${feel === workout.feel ? 'border-accent bg-surface-2' : 'border-border'}`}
-                        onClick={() => { write({ feel: feel === workout.feel ? null : feel }) }}>{label}</button>
+                        onClick={() => { write((current) => ({ ...current, feel: feel === current.feel ? null : feel })) }}>{label}</button>
                     ))}
                   </div>
                 </fieldset>

@@ -1,5 +1,5 @@
 import { ChevronRight, Trash2 } from 'lucide-react'
-import { useId, useState, type FocusEvent } from 'react'
+import { useId, useState } from 'react'
 import { EXERCISE_BY_ID } from '@/body/data/exercises'
 import { formatDay, history, parseSetNumber, sampleCount, validRange, workoutDateIsValid, type DateRange } from '@/body/lib/progress'
 import { bodyHref, bodyHrefTo } from '@/body/router'
@@ -14,14 +14,14 @@ const FEEL = { good: 'Good', ok: 'Okay', rough: 'Rough' }
 export function WorkoutHistory({ workouts, range, setRange, today }: {
   workouts: Rec<'workout'>[]; range: DateRange; setRange: (range: DateRange) => void; today: DayKey
 }) {
-  const valid = validRange(range)
-  const matches = valid ? history(workouts, range) : []
+  const valid = validRange(range) && range.from <= today && range.through <= today
+  const matches = valid ? history(workouts, { ...range, through: range.through || today }) : []
   return <>
     <BackLink />
     <PageTitle title="Workout history" />
     <div className={`${panel} p-4`}><RangeFields range={range} onChange={setRange} today={today} /></div>
     <p role="status" className="px-1 py-3 text-[14px] text-ink-secondary">
-      {!valid ? 'Choose an end date on or after the start date.' : matches.length ? sampleCount(matches.length, 'finished workout') : 'No finished workouts in this date range.'}
+      {!valid ? 'Choose dates in order, up to today.' : matches.length ? sampleCount(matches.length, 'finished workout') : 'No finished workouts in this date range.'}
     </p>
     {matches.length > 0 && <ul className={`${panel} divide-y divide-border overflow-hidden`}>
       {matches.map((w) => <li key={w.id}>
@@ -41,37 +41,37 @@ export function WorkoutHistory({ workouts, range, setRange, today }: {
 export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | undefined; today: DayKey }) {
   const store = useStore()
   const [announcement, setAnnouncement] = useState('')
+  const [draftDate, setDraftDate] = useState<string | null>(null)
   const [dateError, setDateError] = useState('')
   const dateErrorId = useId()
   if (!workout?.finishedAt) return <><BackLink workouts /><PageTitle title="Workout" /><p className={`${panel} p-4 text-ink-secondary`}>This workout is no longer in your history.</p></>
   const id = workout.id
 
-  function save(change: (current: Workout) => Workout, label: string) {
-    const current = store.all('workout').find((w) => w.id === id)
-    if (!current?.finishedAt) return
-    store.put('workout', id, change(current))
-    setAnnouncement(store.error ? 'The change could not be saved on this device.' : `${label} saved.`)
+  function save(change: (current: Workout) => Workout | null, label: string): boolean {
+    const saved = store.update('workout', id, (current) => current?.finishedAt ? change(current) : null)
+    setAnnouncement(saved ? `${label} saved.` : 'The change could not be saved on this device.')
+    return saved
   }
 
   function updateSet(setId: string, change: Partial<LoggedSet>, label: string, setNumber: number) {
-    save((current) => ({ ...current, sets: current.sets.map((set) => set.id === setId ? { ...set, ...change } : set) }), `Set ${setNumber} ${label}`)
+    return save((current) => current.sets.some((set) => set.id === setId)
+      ? { ...current, sets: current.sets.map((set) => set.id === setId ? { ...set, ...change } : set) }
+      : null, `Set ${setNumber} ${label}`)
   }
 
-  function saveDate(e: FocusEvent<HTMLInputElement>) {
-    const date = e.currentTarget.value
-    if (date === workout?.date) return
-    if (!workoutDateIsValid(date, today)) {
+  function saveDate() {
+    if (draftDate === null) return
+    if (!workoutDateIsValid(draftDate, today)) {
       setDateError('Enter a workout date on or before today.')
       return
     }
-    save((current) => ({ ...current, date }), 'Date')
+    if (draftDate === workout?.date || save((current) => ({ ...current, date: draftDate }), 'Date')) setDraftDate(null)
   }
 
   function remove() {
     if (!window.confirm('Delete this workout and its logged sets?')) return
-    store.remove('workout', id)
-    if (store.error) setAnnouncement('The workout could not be deleted from this device.')
-    else window.location.hash = bodyHrefTo('progress', 'workouts')
+    if (store.remove('workout', id)) window.location.hash = bodyHrefTo('progress', 'workouts')
+    else if (store.error) setAnnouncement('The workout could not be deleted from this device.')
   }
 
   return <>
@@ -80,8 +80,8 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
     <p className="mb-3 text-[14px] text-ink-secondary">Changes save when you leave a field.</p>
     <div className={`${panel} grid gap-3 p-4 sm:grid-cols-3`}>
       <label className="grid min-w-0 content-start gap-1 text-[14px] font-semibold text-ink-secondary">Workout date
-        <input key={workout.date} type="date" max={today} defaultValue={workout.date} className={input} onBlur={saveDate}
-          onChange={() => setDateError('')} aria-invalid={!!dateError} aria-describedby={dateError ? dateErrorId : undefined}
+        <input type="date" max={today} value={draftDate ?? workout.date} className={input} onBlur={saveDate}
+          onChange={(e) => { setDraftDate(e.target.value); setDateError('') }} aria-invalid={!!dateError} aria-describedby={dateError ? dateErrorId : undefined}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
         <span id={dateErrorId} role="status">{dateError}</span>
       </label>
@@ -110,7 +110,7 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
               <option value="lb">lb</option><option value="kg">kg</option>
             </select>
           </label>
-          <NumberField kind="reps" label="Reps" value={set.reps} save={(reps) => { if (reps != null) updateSet(set.id, { reps }, 'reps', i + 1) }} />
+          <NumberField kind="reps" label="Reps" value={set.reps} save={(reps) => reps != null && updateSet(set.id, { reps }, 'reps', i + 1)} />
           <NumberField kind="repsLeft" label="Reps left" value={set.repsLeft} save={(repsLeft) => updateSet(set.id, { repsLeft }, 'reps left', i + 1)} />
         </div>
       </fieldset>)}
@@ -123,18 +123,20 @@ export function WorkoutDetail({ workout, today }: { workout: Rec<'workout'> | un
 }
 
 function NumberField({ kind, label, value, save }: {
-  kind: 'weight' | 'reps' | 'repsLeft'; label: string; value: number | null; save: (value: number | null) => void
+  kind: 'weight' | 'reps' | 'repsLeft'; label: string; value: number | null; save: (value: number | null) => boolean
 }) {
+  const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState('')
   const errorId = useId()
   return <label className="grid min-w-0 gap-1 text-[14px] font-semibold text-ink-secondary">{label}
-    <input key={value} className={input} inputMode={kind === 'weight' ? 'decimal' : 'numeric'} defaultValue={value ?? ''}
-      onChange={() => setError('')} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+    <input className={input} inputMode={kind === 'weight' ? 'decimal' : 'numeric'} value={draft ?? value ?? ''}
+      onChange={(e) => { setDraft(e.target.value); setError('') }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
       aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
-      onBlur={(e) => {
-        const parsed = parseSetNumber(e.target.value, kind)
+      onBlur={() => {
+        if (draft === null) return
+        const parsed = parseSetNumber(draft, kind)
         if (parsed === undefined) setError(kind === 'repsLeft' ? 'Enter 0–5 or leave blank.' : kind === 'reps' ? 'Enter a whole number.' : 'Enter a weight or leave blank.')
-        else if (parsed !== value) save(parsed)
+        else if (parsed === value || save(parsed)) setDraft(null)
       }} />
     <span id={errorId} role="status">{error}</span>
   </label>

@@ -58,3 +58,22 @@ check('doctor summary uses labels and sample sizes for partial nutrition', summa
   '300 kcal per day, estimate (1 day with calorie values).', '22 g protein per day, estimate (1 day with protein values).',
 ])
 check('doctor summary for a minor omits body fat', summary.some((s) => s.title === 'Body fat estimate'), false)
+
+const adult = { ...profile, birthday: '1990-01-01' }
+const measurements = [
+  reading('2026-12-01', 185, 'lb'),
+  reading('2026-12-01', 15, 'in', 'neck'),
+  reading('2026-12-15', 35, 'in', 'waist'),
+]
+const ranged = doctorSummary({ workouts: [], readings: measurements, meals: [], sleep: [], profile: adult },
+  { from: '2026-12-15', through: today }, today)
+check('a body-fat estimate can carry earlier readings into the selected range',
+  ranged.find((section) => section.title === 'Body fat estimate')?.lines[0].includes('1 day with estimates'), true)
+const historical = doctorSummary({ workouts: [], readings: measurements, meals: [], sleep: [], profile: { ...adult, birthday: '2010-01-01' } },
+  { from: '', through: '' }, '2030-01-01')
+check('summary eligibility uses the supplied local day', historical.some((section) => section.title === 'Body fat estimate'))
+
+const partialSleep: Rec<'sleep'> = { id: 'night', date: today, updatedAt: today, hours: 7, quality: undefined! }
+const sleepSummary = doctorSummary({ workouts: [], readings: [], meals: [], sleep: [partialSleep], profile: null },
+  { from: '', through: '' }, today).find((section) => section.title === 'Sleep')
+check('a legacy sleep entry with only hours is still counted in the summary', sleepSummary?.lines, ['7 h average (1 night logged).'])
