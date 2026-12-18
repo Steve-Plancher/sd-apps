@@ -9,7 +9,7 @@ import { useBrain } from '@/hooks/use-brain'
 import { useSettings } from '@/hooks/use-settings'
 import type { ThemeMode } from '@/hooks/use-theme'
 import { href, useRoute } from '@/lib/router'
-import { supabase } from '@/lib/supabase'
+import { signOut } from '@/lib/sign-out'
 import { switchWorkspace } from '@/lib/switch-workspace'
 import { HabitDetailView } from '@/views/habit-detail'
 import { HabitsView } from '@/views/habits'
@@ -92,7 +92,7 @@ function Screen({ brain, settings, email, mode, onMode }: ScreenProps) {
           mode={mode}
           onMode={onMode}
           email={email}
-          onSignOut={() => void supabase.auth.signOut()}
+          onSignOut={() => void signOut()}
         />
       )}
 

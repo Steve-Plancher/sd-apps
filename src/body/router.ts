@@ -11,7 +11,11 @@ export function parseBodyRoute(hash: string): BodyRoute {
   const [, , name, id] = hash.replace(/^#/, '').split('/')
   const tab = BODY_TABS.find((t) => t === name)
   if (!tab) return { tab: 'home' }
-  return id ? { tab, id: decodeURIComponent(id) } : { tab }
+  try {
+    return id ? { tab, id: decodeURIComponent(id) } : { tab }
+  } catch {
+    return { tab }
+  }
 }
 
 export const bodyHref = Object.fromEntries(BODY_TABS.map((t) => [t, `#/body/${t}`])) as Record<BodyTab, string>

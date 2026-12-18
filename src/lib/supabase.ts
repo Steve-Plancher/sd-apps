@@ -75,7 +75,13 @@ export const supabase = createClient(url, key, {
     storage: sessionStore,
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true,
+    // An email link signs you in on any device, but never swaps out someone who is already signed in.
+    detectSessionInUrl: (_url, params) => {
+      if (!params.access_token && !params.error_description) return false
+      if (!storedSession()) return true
+      window.history.replaceState(window.history.state, '', window.location.pathname)
+      return false
+    },
   },
 })
 

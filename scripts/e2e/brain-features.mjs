@@ -84,5 +84,15 @@ export const FEATURES = [
     for (const n of ['sdbt-light', 'sdbt-dark']) { const m = await (await p.request.get(new URL(`/${n}.webmanifest`, p.url()).href)).json(); must(m.short_name === 'SDBT' && m.start_url === '/#/body/home', n); for (const i of m.icons) must((await p.request.get(new URL(i.src, p.url()).href)).headers()['content-type'] === 'image/png', i.src) }
   }],
   ['Whole app', 'tabs, settings and the switch to Body', '#/today', async (p) => { for (const t of ['Habits', 'Insights', 'Today']) { await p.getByRole('link', { name: t, exact: true }).locator('visible=true').first().click(); await p.getByRole('heading', { level: 1, name: t }).waitFor() } await p.getByRole('link', { name: 'Settings' }).click(); await p.getByRole('heading', { level: 1, name: 'Settings' }).waitFor(); await b(p, 'Switch to Body').click(); await p.waitForURL(/#\/body\/home$/) }],
+  ['Sign-in', 'an email link signs in a new device, but never replaces who is signed in', '#/today', async (p) => {
+    const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 3600
+    const link = `#access_token=${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: 'someone-else', exp })}.c2ln&refresh_token=other&expires_in=3600&expires_at=${exp}&token_type=bearer&type=magiclink`
+    const token = () => p.evaluate(() => JSON.parse(localStorage.getItem('sb-127-auth-token') ?? 'null')?.refresh_token)
+    const base = new URL(p.url()).origin
+    await p.goto(`${base}/favicon.svg`); await p.goto(`${base}/${link}`); await p.getByRole('heading', { level: 1, name: 'Today' }).waitFor()
+    must(await token() === 'fake' && !p.url().includes('access_token'), 'the link replaced the account')
+    await p.evaluate(() => localStorage.removeItem('sb-127-auth-token')); await p.goto(`${base}/favicon.svg`); await p.goto(`${base}/${link}`)
+    await p.getByRole('heading', { level: 1, name: 'Today' }).waitFor(); must(await token() === 'other', 'the link did not sign in')
+  }],
   ['Sign-in', 'password or email link, show the password, remember the device', '', async (p) => { await p.getByRole('tab', { name: 'Password' }).waitFor(); must(await b(p, 'Sign in').isDisabled(), 'waits'); await p.getByLabel('Email', { exact: true }).fill('a@example.com'); const f = p.getByLabel('Password', { exact: true }); await f.fill('made-up-pass'); await b(p, 'Show password').click(); must(await f.getAttribute('type') === 'text', 'not shown'); await p.getByText('Remember this device').click(); await p.getByRole('tab', { name: 'Email link' }).click(); await b(p, 'Email me a sign-in link').click(); await see(p, 'Check your email'); await b(p, 'Back').click(); await p.getByRole('tab', { name: 'Password' }).click(); await f.fill('made-up-pass'); await b(p, 'Sign in').click(); await p.getByRole('link', { name: 'Habits' }).locator('visible=true').waitFor() }, { signedIn: false }],
 ]
